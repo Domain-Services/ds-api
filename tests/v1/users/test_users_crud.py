@@ -120,3 +120,26 @@ def test_invalid_reset_user_password_request(
         headers=headers,
     )
     assert response.status_code == 422
+
+
+# ---- samAccountName whitelist (defense-in-depth charset/length) is enforced ----
+def test_create_user_rejects_invalid_samaccountname_charset(
+    client, invalid_charset_create_user_request
+):
+    response = client.post(
+        url="/api/v1/users/create",
+        json=jsonable_encoder(invalid_charset_create_user_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
+
+
+def test_create_user_rejects_oversized_samaccountname(
+    client, oversized_create_user_request
+):
+    response = client.post(
+        url="/api/v1/users/create",
+        json=jsonable_encoder(oversized_create_user_request),
+        headers=headers,
+    )
+    assert response.status_code == 422

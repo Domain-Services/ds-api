@@ -74,3 +74,17 @@ def invalid_reset_user_password_request(
     return ResetUserPasswordRequest(
         metadata=valid_metadata, spec=invalid_reset_user_password_specs
     )
+
+
+@pytest.fixture
+def invalid_charset_create_user_request(
+    invalid_charset_create_user_specs, valid_metadata
+):
+    return CreateUserRequest(
+        metadata=valid_metadata, spec=invalid_charset_create_user_specs
+    )
+
+
+@pytest.fixture
+def oversized_create_user_request(oversized_create_user_specs, valid_metadata):
+    return CreateUserRequest(metadata=valid_metadata, spec=oversized_create_user_specs)

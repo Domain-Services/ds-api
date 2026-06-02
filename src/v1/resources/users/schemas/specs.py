@@ -21,7 +21,11 @@ SamAccountName = Annotated[
 class CreateUserSpecs(BaseModel):
     samAccountName: SamAccountName
     OU: str
-    password: str
+    # min_length only: reject an empty password at the boundary (422) instead of a
+    # downstream PowerShell 502. No charset/complexity rule here — passwords must
+    # allow arbitrary characters (escape_kwargs handles quotes) and AD domain policy
+    # is the authoritative complexity backstop.
+    password: Annotated[str, StringConstraints(min_length=1)]
 
 
 class DeleteUserSpecs(BaseModel):
@@ -42,4 +46,4 @@ class DisableUserSpecs(BaseModel):
 
 class ResetUserPasswordSpecs(BaseModel):
     samAccountName: SamAccountName
-    newPassword: str
+    newPassword: Annotated[str, StringConstraints(min_length=1)]

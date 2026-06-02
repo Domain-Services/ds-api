@@ -24,7 +24,7 @@ try {
         -AccountPassword $password `
         -Enabled $true
 
-    Get-ADUser -Identity $samAccountName -ErrorAction Stop
+    $null = Get-ADUser -Identity $samAccountName -ErrorAction Stop
     Write-Output "Successfully created user '$($samAccountName)' in OU '$($OU)'."
 }
 catch {

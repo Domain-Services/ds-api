@@ -80,3 +80,20 @@ def valid_reset_user_password_specs():
 def invalid_reset_user_password_specs():
     # omits required newPassword → 422
     return ResetUserPasswordSpecs.model_construct(samAccountName=TEST_SAM_ACCOUNT_NAME)
+
+
+# --- present-but-invalid samAccountName: exercises the charset/length whitelist ---
+# (built via model_construct so the hostile value reaches FastAPI re-validation,
+#  which is the boundary that must reject it with 422)
+@pytest.fixture
+def invalid_charset_create_user_specs():
+    return CreateUserSpecs.model_construct(
+        samAccountName="bad name!", OU=TEST_OU, password=TEST_PASSWORD
+    )
+
+
+@pytest.fixture
+def oversized_create_user_specs():
+    return CreateUserSpecs.model_construct(
+        samAccountName="a" * 21, OU=TEST_OU, password=TEST_PASSWORD
+    )

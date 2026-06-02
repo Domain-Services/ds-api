@@ -103,8 +103,23 @@ All return `OperationResponse`; all wrap errors as `HTTPException(502)`.
   `Remove-Item` as a *command*, but the `escape_kwargs`-escaped payload stays an
   *inert string literal*. `password`/`newPassword` are deliberately **not**
   charset-restricted (they must allow special chars incl. `'`; AD enforces
-  complexity server-side), and `OU` is left as a free string (a DN with `=,`
-  spaces) validated for existence at runtime.
+  complexity server-side) but carry a `min_length=1` guard (added post-review) so
+  an empty password is rejected at the boundary (422) instead of failing
+  downstream as a 502. `OU` is left as a free string (a DN with `=,` spaces)
+  validated for existence at runtime.
+
+### 4.6 Multi-agent review outcome (2026-06-02)
+
+A 6-lens workflow (conventions, wiring, schemas, PowerShell, tests, security; 27
+agents) with adversarial verification of every finding produced **10 confirmed /
+11 dismissed**. No real defect in the new code: the only `critical` is the
+pre-existing missing `certificate` module (kept by design — see §3). Applied
+fixes: `min_length=1` on `password`/`newPassword`; added negative tests
+exercising the `samAccountName` charset/length whitelist (previously uncovered);
+suppressed a stray `Get-ADUser` object on `Create-User.ps1`'s success path
+(`$null = …`). Deferred as optional: an `OU` DN-shape validator, a complexity
+floor beyond non-empty, and an autouse PSRP mock to make `valid→200` runnable
+offline (the whole repo currently relies on a live target for those).
 - **`OU`** (create only) is treated as a **full distinguished name** supplied by
   the caller and used directly as `-Path`. The resource makes no assumption
   about the org's OU tree (unlike `svc_users`, which hardcodes a
