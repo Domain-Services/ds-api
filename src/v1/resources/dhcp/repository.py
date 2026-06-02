@@ -39,7 +39,7 @@ class DhcpRepository:
 
         return execute_script(
             resource="dhcp",
-            psrp_server=,
+            psrp_server="dhcp",
             script=script,
             ScopeId=str(spec.ScopeId),
             ScopeName=spec.ScopeName,
