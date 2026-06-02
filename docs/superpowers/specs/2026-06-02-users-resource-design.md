@@ -93,8 +93,18 @@ All return `OperationResponse`; all wrap errors as `HTTPException(502)`.
 ### 4.2 Identifier & OU semantics
 
 - **`samAccountName`** identifies the account (maps to `-Identity`). Constrained
-  to `max_length = 20` (the real AD `sAMAccountName` limit) via
-  `StringConstraints`, mirroring `gmsa`'s `GMSA_OBJ_MAX_CHARACTERS` pattern.
+  via `StringConstraints` to `max_length = 20` (the real AD `sAMAccountName`
+  limit) **and** charset `^[A-Za-z0-9._-]+$` — rejecting hostile identifiers
+  (quotes, `;`, backticks, spaces) at the API boundary (422) as defense-in-depth.
+- **Injection note:** PowerShell-injection via single quotes is independently
+  neutralised by `psrp/script_handler.escape_kwargs` (`'`→`''`) before Jinja
+  render, and PowerShell single-quoted literals have no other escape. Verified by
+  AST inspection: the raw payload `evil'; Remove-Item -Recurse C:\…` parses
+  `Remove-Item` as a *command*, but the `escape_kwargs`-escaped payload stays an
+  *inert string literal*. `password`/`newPassword` are deliberately **not**
+  charset-restricted (they must allow special chars incl. `'`; AD enforces
+  complexity server-side), and `OU` is left as a free string (a DN with `=,`
+  spaces) validated for existence at runtime.
 - **`OU`** (create only) is treated as a **full distinguished name** supplied by
   the caller and used directly as `-Path`. The resource makes no assumption
   about the org's OU tree (unlike `svc_users`, which hardcodes a
