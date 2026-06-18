@@ -14,6 +14,7 @@ from src.v1.resources.dhcp.router import router as dhcp_router
 from src.v1.resources.dns.router import router as dns_router
 from src.v1.resources.gmsa.router import router as gmsa_router
 from src.v1.resources.svc_users.router import router as svc
+from src.v1.resources.users.router import router as users_router
 
 # Get root url path
 root_path = os.getenv("FASTAPI_ROOT_PATH", "")
@@ -48,6 +49,12 @@ app.include_router(
     svc,
     prefix="/api/v1/svc_users",
     tags=["SVC - v1"],
+    dependencies=[Depends(verify_token)],
+)
+app.include_router(
+    users_router,
+    prefix="/api/v1/users",
+    tags=["Users - v1"],
     dependencies=[Depends(verify_token)],
 )
 
