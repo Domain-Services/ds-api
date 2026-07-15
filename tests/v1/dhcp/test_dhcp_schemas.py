@@ -67,3 +67,21 @@ def test_ipv6_scope_id_rejected():
 def test_ipv6_option_value_rejected():
     with pytest.raises(ValidationError):
         SetDhcpScopeOptionSpecs(ScopeId="10.0.0.0", DhcpServer="d", DnsServers=["::1"])
+
+
+# --- reserved option codes 0 (Pad) / 255 (End) are not settable ---
+def test_option_code_rejects_reserved_end_255():
+    with pytest.raises(ValidationError):
+        SetDhcpScopeOptionSpecs(ScopeId="10.0.0.0", DhcpServer="d", OptionId=255, Value=["x"])
+
+
+# --- lease duration bounded so an oversized value 422s instead of overflowing (502) ---
+def test_lease_duration_rejects_overflow():
+    with pytest.raises(ValidationError):
+        UpdateDhcpScopeSpecs(ScopeId="10.0.0.0", DhcpServer="d", LeaseDurationDays=4294967296)
+
+
+# --- generic option Value must reject blank/whitespace elements ---
+def test_option_value_rejects_blank_element():
+    with pytest.raises(ValidationError):
+        SetDhcpScopeOptionSpecs(ScopeId="10.0.0.0", DhcpServer="d", OptionId=15, Value=[""])

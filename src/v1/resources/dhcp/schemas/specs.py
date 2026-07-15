@@ -39,8 +39,9 @@ MacAddress = Annotated[
     str, StringConstraints(pattern=r"^([0-9A-Fa-f]{2}[-:]?){5}[0-9A-Fa-f]{2}$")
 ]
 
-# DHCP option code (1 byte; 0/255 are reserved control codes).
-OptionCode = Annotated[int, Field(ge=1, le=255)]
+# DHCP option code: 1..254. 0 (Pad) and 255 (End) are reserved control codes and are
+# not settable/definable options, so they are excluded.
+OptionCode = Annotated[int, Field(ge=1, le=254)]
 
 
 def _str_present(v) -> bool:
@@ -60,7 +61,9 @@ class UpdateDhcpScopeSpecs(BaseModel):
     DhcpServer: str
     Name: Optional[str] = None
     Description: Optional[str] = None
-    LeaseDurationDays: Optional[Annotated[int, Field(gt=0)]] = None
+    # Upper bound (10 years) keeps it well within Int32 / TimeSpan range so an absurd
+    # value fails closed at the boundary (422) instead of overflowing New-TimeSpan (502).
+    LeaseDurationDays: Optional[Annotated[int, Field(gt=0, le=3650)]] = None
     State: Optional[ScopeState] = None
 
     @model_validator(mode="after")
@@ -141,6 +144,10 @@ class _DhcpOptionSetBase(BaseModel):
         # literal comma inside one element would be silently split into two values.
         if self.Value is not None and any("," in v for v in self.Value):
             raise ValueError("option Value elements must not contain a comma")
+        # A blank/whitespace element would reach the cmdlet as an empty value — a
+        # degenerate write. Reject it (matching the blank-as-absent rule elsewhere).
+        if self.Value is not None and any(not str(v).strip() for v in self.Value):
+            raise ValueError("option Value elements must not be blank")
         # Named mode: effective-emptiness so ""/[] don't slip the gate (they would
         # reach the .ps1 as "" and be dropped -> a degenerate no-option write / 500).
         has_named = (

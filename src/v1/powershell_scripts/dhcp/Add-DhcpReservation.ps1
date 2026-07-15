@@ -18,8 +18,15 @@ try {
     $existing = Get-DhcpServerv4Reservation -ComputerName $DhcpServer -ScopeId $ScopeId -ErrorAction SilentlyContinue |
         Where-Object { $_.IPAddress.IPAddressToString -eq $IPAddress }
     if ($existing) {
-        Write-Output "Reservation for '$IPAddress' already exists in scope $ScopeId. No new reservation created."
-        return
+        # Same client -> idempotent no-op (benign 200). DIFFERENT client -> the caller's
+        # binding would be silently discarded, so surface the conflict as an error (502).
+        $existingMac = ($existing.ClientId -replace '[-:]', '').ToLower()
+        $requestedMac = ($ClientId -replace '[-:]', '').ToLower()
+        if ($existingMac -eq $requestedMac) {
+            Write-Output "Reservation for '$IPAddress' already exists for the same client in scope $ScopeId. No change."
+            return
+        }
+        throw "IP '$IPAddress' is already reserved for a different client ($($existing.ClientId)) in scope $ScopeId."
     }
 
     $params = @{ ComputerName = $DhcpServer; ScopeId = $ScopeId; IPAddress = $IPAddress; ClientId = $ClientId }
