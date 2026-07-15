@@ -171,6 +171,30 @@ review missed — all fixed + regression-tested:
 (The failed 4th reviewer — reads-robustness — was covered by the first review's
 options-and-reads lens, which found the numeric-value 500.)
 
+## 4.3 Exhaustive loop-until-dry audit (2026-07-15)
+
+A large loop-until-dry adversarial audit (6 lenses × multiple rounds, 3-skeptic
+majority verification per finding; ~70 agents) plus a re-run of two lenses that had
+hit a transient API error, plus deterministic behavioral harnesses executing every
+script branch against stubbed cmdlets — surfaced **5 more defects** (all fixed + tested):
+
+- **IPv6 accepted at the boundary.** All address fields were `IPvAnyAddress` (accepts
+  IPv6), but every script calls Dhcp**v4** cmdlets → an IPv6 literal passed 422 then
+  failed at the cmdlet (502). Switched to `IPv4Address` (new + existing specs + read
+  query params) → fails closed at the boundary (422), matching the deferred-IPv6 design.
+- **`OptionCode` off-by-one.** `le=255` accepted the reserved **End (255)** option → now
+  `le=254` (0 Pad / 255 End are control codes, not settable).
+- **`LeaseDurationDays` unbounded** → a huge value (e.g. a ms/seconds typo) overflowed the
+  PS `[int]` cast / `New-TimeSpan` → 500/502; now `le=3650` → clean 422.
+- **Reservation IP-only dup guard.** Reserving an IP already held by a **different** client
+  returned a silent 200 no-op, discarding the caller's binding. Now compares `ClientId`
+  (separator/case-normalised): same client → benign 200, different client → conflict 502.
+- **Blank generic-option `Value` elements** (`[""]`, `["   "]`, `["a",""]`) slipped the
+  length-only check → degenerate write; now rejected (422).
+
+After these fixes, the branch harnesses (all 14 scripts), the validator sweep, the wiring
+check (16/16 methods 1:1), and whole-tree compile are green.
+
 ## 5. Verification (and honest limits)
 
 Runnable here: `py_compile`; `pwsh` AST parse of every `.ps1` (raw + rendered);
