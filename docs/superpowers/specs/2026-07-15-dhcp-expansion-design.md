@@ -151,6 +151,26 @@ behavioral pwsh harnesses (10/10) and the wiring check (16/16 methods 1:1) passe
    silently split by the `,`-join → PS `-split ','` transport. **Fixed:** rejected at
    the boundary (422). (Named IP-list fields are immune — IPs never contain commas.)
 
+## 4.2 Second edge-case pass (2026-07-15)
+
+An independent second discovery pass (completeness critic) found a cluster the first
+review missed — all fixed + regression-tested:
+
+- **None-vs-empty-string conflation** (same class as the OU whitespace fix). The
+  `update-scope` / `update-reservation` / option validators gated on `is None`, while the
+  repository (`or ""`) and `.ps1` (`-ne ''`) gate on non-empty — so an empty string/list
+  slipped the "provide something" gate: `updateDhcpScope` with `Name=""` → silent no-op
+  **200**; a set-option with `DnsDomain=""` or `Value=[]` → degenerate write / **500**.
+  Validators now treat `""` / `"   "` / `[]` as absent, and the repository collapses
+  whitespace-only strings so a blank value can't ride alongside a valid field.
+- **Delete probe masking.** `Remove-Dhcp{Reservation,ExclusionRange,OptionValue}` used a
+  `-ErrorAction SilentlyContinue` existence probe, so a server-unreachable / access-denied
+  error was swallowed as "not found" → a false **200**. They now **throw** on not-found
+  (matching the existing `Delete-DhcpScope.ps1`), so a genuine failure surfaces as 502.
+
+(The failed 4th reviewer — reads-robustness — was covered by the first review's
+options-and-reads lens, which found the numeric-value 500.)
+
 ## 5. Verification (and honest limits)
 
 Runnable here: `py_compile`; `pwsh` AST parse of every `.ps1` (raw + rendered);
