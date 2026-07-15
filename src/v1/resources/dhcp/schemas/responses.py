@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 # Fields are lenient (Optional / str) — shapes come from the DhcpServer module's
 # JSON output via ConvertTo-Json, which varies by row and PowerShell version.
@@ -30,6 +30,18 @@ class DhcpOptionResponse(BaseModel):
     Name: Optional[str] = None
     Value: Optional[List[str]] = None
     ScopeId: Optional[str] = None
+
+    @field_validator("Value", mode="before")
+    @classmethod
+    def _coerce_value(cls, v):
+        # DHCP option values can be numeric (JSON number) or a bare scalar (PowerShell
+        # unwraps a single-element array), which would fail List[str] and 500 the read.
+        # Normalise anything to a list of strings.
+        if v is None:
+            return None
+        if not isinstance(v, list):
+            v = [v]
+        return [str(x) for x in v]
 
 
 class DhcpExclusionRangeResponse(BaseModel):

@@ -18,7 +18,7 @@ try {
         Select-Object `
             OptionId, `
             Name, `
-            @{N = 'Value'; E = { @($_.Value) } }, `
+            @{N = 'Value'; E = { @($_.Value | ForEach-Object { "$_" }) } }, `
             @{N = 'ScopeId'; E = { $ScopeId } }
 
     @($options) | ConvertTo-Json -Depth 4

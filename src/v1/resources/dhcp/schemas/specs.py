@@ -119,6 +119,11 @@ class _DhcpOptionSetBase(BaseModel):
         # OptionId and Value are a pair
         if (self.OptionId is None) ^ (self.Value is None):
             raise ValueError("OptionId and Value must be provided together")
+        # Value elements are transported comma-joined and re-split in PowerShell, so a
+        # literal comma inside one element would be silently split into two values.
+        # Reject it at the boundary (422) rather than corrupt the option silently.
+        if self.Value is not None and any("," in v for v in self.Value):
+            raise ValueError("option Value elements must not contain a comma")
         has_named = any(
             v is not None
             for v in (self.DnsServers, self.Router, self.DnsDomain, self.WinsServers)
