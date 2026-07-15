@@ -246,6 +246,49 @@ of all 10 scripts (raw + rendered, all four GUID combinations); pydantic validat
 behaviour; and an AST check that every repository `execute_script` kwarg matches
 the `{{ … }}` placeholders in the script it names (1:1, no drift).
 
+## 4.2 Behavioral edge-case audit (2026-07-15)
+
+A second, independent edge-case sweep (6-area discovery workflow) plus deterministic
+harnesses that actually **execute** the PowerShell logic against stubbed AD cmdlets
+(delete safety matrix, bool round-trip, dsacls dispatch, injection) surfaced four
+fixes beyond §4.1:
+
+1. **SECURITY — `principal` dsacls injection.** `principal` was only `min_length=1`.
+   A value like `DOMAIN\bob:GA` renders into the dsacls `"trustee:permission"` spec;
+   dsacls splits on the first `:`, so the caller could smuggle `GA` (full control)
+   in place of the intended grant. **Fixed:** `principal` is now whitelisted to
+   `^[A-Za-z0-9 ._\\-]+$` (rejects `: ; /` and DNs). Also corrects the contract —
+   the ACE path (`NTAccount.Translate`) never accepted DNs anyway. + regression tests.
+2. **`OuName` leading/trailing/all-whitespace.** `" "` / `"Sales "` passed the charset
+   (space is allowed) but AD trims stored RDNs, defeating the idempotency guard and
+   the post-create DN reconstruction. **Fixed:** an `AfterValidator` rejects edge/all
+   whitespace (create `name` + rename `newName`). + tests.
+3. **Whitespace-only `description`/`managedBy` written to AD.** The set-properties
+   validator's comment promised whitespace counts as absent, but the repository only
+   did `or ""`, so `"   "` reached AD and overwrote the real attribute. **Fixed:** a
+   `_blank_to_empty` collapse in the repository (create + set-properties).
+4. **Non-transactional recursive delete.** The recursive protection-clear
+   (`Set-ADObject`) lacked `-ErrorAction Stop`, so a failed clear was non-terminating
+   and the destructive `Remove -Recursive` still ran. **Fixed:** `-ErrorAction Stop`
+   aborts (→502) before any removal. Also `Create-OU` now uses `-PassThru` for the
+   real DN instead of reconstructing it.
+
+**Verified fail-safe, deferred by design (documented, not defects):**
+
+- `recursive=true` is an unconditional force (unprotect subtree + recursive delete) —
+  the approved "explicit force flags" behaviour (§3.5). Not a bug; it is the force flag.
+- Not-found on a mutate op (rename/move/set/protect/unprotect) returns a benign 200,
+  matching the repo-wide convention (`users`/`svc_users` do the same). Fails safe
+  (nothing is mutated).
+- `revoke` (`dsacls /R`) removes *all* of a principal's ACEs and reports success even
+  when the principal had none — best-effort by design (§3.4).
+- Bare (domainless) `principal` may resolve to a BUILTIN/well-known account on the raw
+  ACE path; callers should domain-qualify (`DOMAIN\name`).
+- Malformed-GUID `objectType`/`inheritedObjectType` and whitespace-only DNs pass the
+  boundary and fail at AD runtime (502), never a wrong grant.
+- Bool coercion is pydantic's default lax set; typos that aren't in the truthy/falsey
+  vocabulary fail closed (422). `protected` defaults to `True` (safe).
+
 ## 5. Out of scope
 
 - Reads (`GET /get`, `/list`) — deferred; the API is write-only today.
