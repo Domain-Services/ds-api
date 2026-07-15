@@ -1,0 +1,148 @@
+# Design: DHCP resource expansion — scope update, reservations, options, exclusions, reads
+
+- **Date:** 2026-07-15
+- **Status:** Approved (design), pending implementation
+- **Author:** guy bernshtein (with Claude)
+
+## 1. Problem
+
+The `dhcp` resource under `src/v1/resources/dhcp/` currently exposes only
+**create** and **delete scope** (`POST /createDhcpScope`, `DELETE
+/deleteDhcpScope`). That is not enough to administer DHCP: there is no way to
+update a scope, manage **reservations**, set **option values** (DNS/router/domain),
+manage **exclusion ranges**, or **read** current state.
+
+This adds those operations, backed by the Windows `DhcpServer` PowerShell module
+over PSRP (the `psrp_server="dhcp"` target), mirroring the existing dhcp resource's
+conventions exactly.
+
+## 2. How the dhcp resource works (context — conventions to mirror)
+
+The dhcp resource differs from `users`/`organizational_units`; **mirror dhcp, not
+those**:
+
+| Aspect | dhcp convention |
+| --- | --- |
+| Route path | camelCase `verb`+`Noun`: `POST /createDhcpScope`, `DELETE /deleteDhcpScope`. New: `/updateDhcpScope`, `/createDhcpReservation`, … |
+| `response_model` | **none** on write routes; handlers have no return annotation. |
+| Auth | dhcp router registered **without** `verify_token` (main.py:68). Preserved for the new routes (see §6). |
+| Spec fields | **PascalCase** matching the cmdlet params: `ScopeName`, `ScopeId`, `StartRange`, `DhcpServer`, … |
+| Pydantic types | `IPvAnyAddress` (from `pydantic.networks`) for IPs; `str`/`int` otherwise. |
+| Repository | `execute_script(resource="dhcp", psrp_server="dhcp", script="X.ps1", **kwargs)`; every `IPvAnyAddress` kwarg wrapped in `str(...)`. |
+| PowerShell | `[CmdletBinding(SupportsShouldProcess=$true)]` + typed `param([type]$X = '{{ X }}')`; `DhcpServer` module guard; `-ComputerName $DhcpServer`; `try { … } catch { Write-Output $_.Exception.Message; throw }`. |
+| Classes | `DhcpScopeService` (scope), `DhcpRepository` (single, shared). New services: `DhcpReservationService`, `DhcpOptionService`, `DhcpExclusionService`; all methods added to the one `DhcpRepository`. |
+| Constants | `RESOURCE_NAME` per concern (`DHCP_SCOPE_OBJECT`, + `DHCP_RESERVATION_OBJECT`, `DHCP_OPTION_OBJECT`, `DHCP_EXCLUSION_OBJECT`). |
+
+`execute_script` renders the `.ps1` Jinja template (`{{ X }}` → single-quoted PS
+literal, `'`→`''` escaped), runs it via pypsrp, and returns
+`OperationResponse(stdout=<output string>, …)` — or raises on `hadErrors` → 502.
+
+## 3. Design — 14 new routes under `/api/v1/dhcp`
+
+All cmdlets **verified against MS Learn (winserver2025-ps)**.
+
+### 3.1 Scope
+
+| Route | Method | Spec | Script | Cmdlet |
+| --- | --- | --- | --- | --- |
+| `/updateDhcpScope` | POST | `ScopeId, DhcpServer, Name?, Description?, LeaseDurationDays?, State?` | `Set-DhcpScope.ps1` | `Set-DhcpServerv4Scope` |
+
+- `State` is an enum `Active`/`InActive` (note MS's capital-A `InActive`) — this is
+  how activate/deactivate is done (no dedicated cmdlet). `LeaseDurationDays: int`
+  → `-LeaseDuration (New-TimeSpan -Days N)`. A model-validator requires ≥1 mutable
+  field. Only provided fields are passed (splatting). **Range-modification is out of
+  scope** (separate mandatory `-StartRange`/`-EndRange` param set that also orphans
+  out-of-range leases — deserves its own design).
+
+### 3.2 Reservations (`DHCP_RESERVATION_OBJECT`)
+
+| Route | Method | Spec | Script | Cmdlet |
+| --- | --- | --- | --- | --- |
+| `/createDhcpReservation` | POST | `ScopeId, IPAddress, ClientId, DhcpServer, Name?, Description?, Type?` | `Add-DhcpReservation.ps1` | `Add-DhcpServerv4Reservation` |
+| `/updateDhcpReservation` | POST | `IPAddress, DhcpServer, ClientId?, Name?, Description?, Type?` | `Set-DhcpReservation.ps1` | `Set-DhcpServerv4Reservation` |
+| `/deleteDhcpReservation` | DELETE | `IPAddress, DhcpServer` | `Remove-DhcpReservation.ps1` | `Remove-DhcpServerv4Reservation` |
+
+- `ClientId` is a MAC, validated `^([0-9A-Fa-f]{2}[-:]?){5}[0-9A-Fa-f]{2}$`.
+  `Type` enum `Dhcp`/`Bootp`/`Both` (default `Both`). Update/delete key on
+  **`IPAddress`** (not `ScopeId`). **Delete never accepts a bare `ScopeId`** — the
+  `-ScopeId`-alone form of `Remove-DhcpServerv4Reservation` wipes *all* reservations
+  in a scope, so it is not exposed. Add guards against a duplicate IP/ClientId.
+
+### 3.3 Options — "both" modeling (`DHCP_OPTION_OBJECT`)
+
+| Route | Method | Spec | Script | Cmdlet |
+| --- | --- | --- | --- | --- |
+| `/setDhcpScopeOption` | POST | `ScopeId, DhcpServer` + (named **or** generic) | `Set-DhcpOptionValue.ps1` | `Set-DhcpServerv4OptionValue` |
+| `/setDhcpServerOption` | POST | `DhcpServer` + (named **or** generic) | `Set-DhcpOptionValue.ps1` | `Set-DhcpServerv4OptionValue` |
+| `/removeDhcpScopeOption` | DELETE | `ScopeId, OptionId, DhcpServer` | `Remove-DhcpOptionValue.ps1` | `Remove-DhcpServerv4OptionValue` |
+| `/removeDhcpServerOption` | DELETE | `OptionId, DhcpServer` | `Remove-DhcpOptionValue.ps1` | `Remove-DhcpServerv4OptionValue` |
+
+- **Named** fields: `DnsServers: list[IP]`, `Router: IP`, `DnsDomain: str`,
+  `WinsServers: list[IP]` → cmdlet `-DnsServer/-Router/-DnsDomain/-WinsServer`.
+  **Generic**: `OptionId: int` + `Value: list[str]` → `-OptionId -Value`. A
+  model-validator requires **exactly one mode** (named XOR generic; ≥1 named field).
+  `-DnsServer` is set with **`-Force`** (skips reachability — required on a closed
+  network). **Scope vs server are distinct routes** (per MS guidance) so a missing
+  `ScopeId` can never silently become a server-wide write. Both set routes share
+  `Set-DhcpOptionValue.ps1` (it includes `-ScopeId` only when non-empty); both
+  remove routes share `Remove-DhcpOptionValue.ps1`.
+
+### 3.4 Exclusion ranges (`DHCP_EXCLUSION_OBJECT`)
+
+| Route | Method | Spec | Script | Cmdlet |
+| --- | --- | --- | --- | --- |
+| `/addDhcpExclusionRange` | POST | `ScopeId, StartRange, EndRange, DhcpServer` | `Add-DhcpExclusionRange.ps1` | `Add-DhcpServerv4ExclusionRange` |
+| `/removeDhcpExclusionRange` | DELETE | `ScopeId, StartRange, EndRange, DhcpServer` | `Remove-DhcpExclusionRange.ps1` | `Remove-DhcpServerv4ExclusionRange` |
+
+- Add guards against re-adding an identical range (not idempotent server-side).
+
+### 3.5 Reads (GET; `schemas/responses.py`)
+
+| Route | Query | Script | Cmdlet | Response |
+| --- | --- | --- | --- | --- |
+| `/getDhcpScopes` | `DhcpServer` | `Get-DhcpScopes.ps1` | `Get-DhcpServerv4Scope` | `list[DhcpScopeResponse]` |
+| `/getDhcpReservations` | `DhcpServer, ScopeId` | `Get-DhcpReservations.ps1` | `Get-DhcpServerv4Reservation` | `list[DhcpReservationResponse]` |
+| `/getDhcpScopeOptions` | `DhcpServer, ScopeId?` | `Get-DhcpOptionValues.ps1` | `Get-DhcpServerv4OptionValue` | `list[DhcpOptionResponse]` |
+| `/getDhcpExclusionRanges` | `DhcpServer, ScopeId` | `Get-DhcpExclusionRanges.ps1` | `Get-DhcpServerv4ExclusionRange` | `list[DhcpExclusionRangeResponse]` |
+
+- Reads use **GET with query params** (no `OperationRequest`/metadata envelope —
+  GET has no body), typed (`DhcpServer: str`, `ScopeId: IPvAnyAddress`). The read
+  `.ps1` does `... | Select-Object <fields> | ConvertTo-Json -Depth 4`. The service
+  parses `result.stdout` with `json.loads` and **normalises to a list** (PowerShell
+  emits a bare object for a single row, `null`/empty for none) before returning —
+  FastAPI validates against the `response_model`.
+
+## 4. Files
+
+- **Modify** `dhcp/constants.py` (add 3 RESOURCE_NAMEs), `schemas/specs.py` (11 new
+  specs + enums + `ClientId`/`MacAddress` validators), `schemas/requests.py` (write
+  request wrappers), `repository.py` (14 methods on `DhcpRepository`), `service.py`
+  (4 service classes), `router.py` (14 routes).
+- **New** `dhcp/schemas/responses.py` (4 response models).
+- **New** 12 `.ps1` in `powershell_scripts/dhcp/`.
+- **New** `tests/v1/dhcp/` (`constants.py`, `fixtures/specs.py`, `fixtures/requests.py`,
+  `conftest.py`, `test_dhcp_crud.py`) — mirrors `tests/v1/dns/`; the dhcp resource
+  has **no tests today**.
+- **No** `main.py` change (same `dhcp_router`).
+
+## 5. Verification (and honest limits)
+
+Runnable here: `py_compile`; `pwsh` AST parse of every `.ps1` (raw + rendered);
+pydantic validator checks (MAC, enums, option XOR, IPs); a stubbed-cmdlet behavioral
+harness for the mutating scripts (idempotency guards, option named/generic dispatch,
+reservation-by-IP safety).
+
+Not runnable here (reported as such): full `pytest` and live execution need the `t`
+lib, `.env`, and a reachable DHCP server. The **read JSON-parse path** in particular
+cannot be exercised without a live server; the parse/normalise logic is unit-tested
+against sample JSON instead.
+
+## 6. Out of scope / flags
+
+- **Auth:** the dhcp router has **no `verify_token`** (only dhcp + certificate lack
+  it). New routes match that for consistency; aligning the whole dhcp router to
+  require auth is a separate, cross-cutting change.
+- Scope **range** modification; DHCP **lease** management; option-definition
+  creation; IPv6 (`Dhcpv6`) — all deferred.
+- Existing create/delete-scope routes and their inconsistencies (mixed `str()`
+  usage, differing catch payloads) are left untouched.
