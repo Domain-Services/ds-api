@@ -223,6 +223,29 @@ Not runnable here (reported as such, never claimed passing):
   AD/PSRP target. Consistent with every existing test: `invalid→422` cases are
   pure Pydantic and pass offline; `valid→200` needs a live target.
 
+## 4.1 Multi-agent review outcome (2026-07-15)
+
+A 6-lens adversarial workflow (conventions-wiring, schemas-validation,
+powershell-correctness, delegation-security, tests, injection-boundary; each
+finding refuted by an independent skeptic before counting) produced **2 confirmed
+defects** — both in the genuinely novel logic, not the template-mirrored parts
+(conventions-wiring / tests / injection-boundary each returned **zero**):
+
+1. *(low)* `set-properties` no-op guard checked only `is None`, so an empty-string
+   `description`/`managedBy` slipped past the promised 422 (§3.3) into a silent
+   200 no-op. **Fixed:** the validator now treats empty/whitespace-only values as
+   absent; regression test added.
+2. *(high)* `Delegate-OU-Ace.ps1` dropped `inheritedObjectType` when `objectType`
+   was empty (the inheritedObjectType-only case fell through to the 4-arg ACE
+   overload), silently over-granting the ACE to **all** descendant object classes.
+   **Fixed:** added the `inheritedObjectType`-only branch using the 5-arg
+   `ActiveDirectoryAccessRule` overload.
+
+Deterministic cross-checks also passed: whole-tree `py_compile`; `pwsh` AST parse
+of all 10 scripts (raw + rendered, all four GUID combinations); pydantic validator
+behaviour; and an AST check that every repository `execute_script` kwarg matches
+the `{{ … }}` placeholders in the script it names (1:1, no drift).
+
 ## 5. Out of scope
 
 - Reads (`GET /get`, `/list`) — deferred; the API is write-only today.
