@@ -1,9 +1,17 @@
 from enum import Enum
 from typing import Annotated, Optional
 
-from pydantic import BaseModel, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, StringConstraints, model_validator
 
 from ..constants import OU_NAME_MAX_LENGTH
+
+
+def _no_edge_whitespace(v: str) -> str:
+    # A leading/trailing (or all-)whitespace RDN is malformed and defeats the
+    # idempotency guard (AD trims stored RDNs, so "Sales " never matches "Sales").
+    if v != v.strip():
+        raise ValueError("must not have leading or trailing whitespace")
+    return v
 
 
 class DelegationTask(str, Enum):
@@ -53,14 +61,26 @@ OuName = Annotated[
         max_length=OU_NAME_MAX_LENGTH,
         pattern=r"^[A-Za-z0-9 ._-]+$",
     ),
+    AfterValidator(_no_edge_whitespace),
 ]
 
 # DNs (ou/path/targetPath) contain '= , space' and cannot be tightly whitelisted;
 # left as free non-empty strings, validated for existence at runtime (exactly how
-# the users resource treats its OU field). principal is likewise a free identifier
-# (DOMAIN\name, a bare name, or a DN) — injection is neutralised by escape_kwargs.
+# the users resource treats its OU field). Injection is neutralised by escape_kwargs.
 DistinguishedName = Annotated[str, StringConstraints(min_length=1)]
-Principal = Annotated[str, StringConstraints(min_length=1)]
+
+# Principal (DOMAIN\name or a bare name — NOT a DN, which the ACE/dsacls paths can't
+# resolve). A ':' or ';' MUST be rejected: dsacls parses "trustee:permission", so a
+# principal like 'DOMAIN\bob:GA' would smuggle a broader grant into the permission
+# field. Whitelist letters/digits/space/dot/underscore/hyphen/backslash only.
+Principal = Annotated[
+    str,
+    StringConstraints(
+        min_length=1,
+        max_length=256,
+        pattern=r"^[A-Za-z0-9 ._\\-]+$",
+    ),
+]
 
 
 class CreateOrganizationalUnitSpecs(BaseModel):

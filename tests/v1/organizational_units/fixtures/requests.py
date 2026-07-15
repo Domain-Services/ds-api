@@ -208,3 +208,35 @@ def invalid_revoke_ou_request(invalid_revoke_ou_specs, valid_metadata):
     return RevokeOrganizationalUnitRequest(
         metadata=valid_metadata, spec=invalid_revoke_ou_specs
     )
+
+
+@pytest.fixture
+def edge_whitespace_create_ou_request(edge_whitespace_create_ou_specs, valid_metadata):
+    return CreateOrganizationalUnitRequest(
+        metadata=valid_metadata, spec=edge_whitespace_create_ou_specs
+    )
+
+
+@pytest.fixture
+def edge_whitespace_rename_ou_request(edge_whitespace_rename_ou_specs, valid_metadata):
+    return RenameOrganizationalUnitRequest(
+        metadata=valid_metadata, spec=edge_whitespace_rename_ou_specs
+    )
+
+
+@pytest.fixture
+def injection_principal_delegate_ou_request(
+    injection_principal_delegate_ou_specs, valid_metadata
+):
+    return DelegateOrganizationalUnitRequest(
+        metadata=valid_metadata, spec=injection_principal_delegate_ou_specs
+    )
+
+
+@pytest.fixture
+def injection_principal_revoke_ou_request(
+    injection_principal_revoke_ou_specs, valid_metadata
+):
+    return RevokeOrganizationalUnitRequest(
+        metadata=valid_metadata, spec=injection_principal_revoke_ou_specs
+    )

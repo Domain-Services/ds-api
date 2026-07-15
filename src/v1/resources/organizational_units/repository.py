@@ -18,6 +18,13 @@ from .schemas.specs import (
 RESOURCE = "organizational_units"
 
 
+def _blank_to_empty(value):
+    # A whitespace-only value would otherwise overwrite the real AD attribute with
+    # spaces (the .ps1 only skips the exactly-empty string). Treat it as absent —
+    # this matches the set-properties validator, which counts whitespace as absent.
+    return value if value and value.strip() else ""
+
+
 class OrganizationalUnitRepository:
     @staticmethod
     def createOu(spec: CreateOrganizationalUnitSpecs, logger: PlatformLogger):
@@ -32,7 +39,7 @@ class OrganizationalUnitRepository:
             script=script,
             name=spec.name,
             path=spec.path,
-            description=spec.description or "",
+            description=_blank_to_empty(spec.description),
             protected=str(spec.protected),
         )
 
@@ -81,8 +88,8 @@ class OrganizationalUnitRepository:
             resource=RESOURCE,
             script=script,
             ou=spec.ou,
-            description=spec.description or "",
-            managedBy=spec.managedBy or "",
+            description=_blank_to_empty(spec.description),
+            managedBy=_blank_to_empty(spec.managedBy),
         )
 
     @staticmethod

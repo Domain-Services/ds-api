@@ -197,3 +197,31 @@ def valid_revoke_ou_specs():
 @pytest.fixture
 def invalid_revoke_ou_specs():
     return RevokeOrganizationalUnitSpecs.model_construct(ou=TEST_OU_DN)
+
+
+# --- edge-whitespace OU names (regression: leading/trailing space defeats the RDN
+#     idempotency guard, so the no-edge-whitespace validator must 422) ---
+@pytest.fixture
+def edge_whitespace_create_ou_specs():
+    return CreateOrganizationalUnitSpecs.model_construct(name="Sales ", path=TEST_OU_PATH)
+
+
+@pytest.fixture
+def edge_whitespace_rename_ou_specs():
+    return RenameOrganizationalUnitSpecs.model_construct(ou=TEST_OU_DN, newName=" Sales")
+
+
+# --- principal permission-injection (regression: a ':' in principal would smuggle a
+#     broader grant into the dsacls "trustee:permission" spec, so it must 422) ---
+@pytest.fixture
+def injection_principal_delegate_ou_specs():
+    return DelegateOrganizationalUnitSpecs.model_construct(
+        ou=TEST_OU_DN, principal="CORP\\bob:GA", task=TEST_TASK
+    )
+
+
+@pytest.fixture
+def injection_principal_revoke_ou_specs():
+    return RevokeOrganizationalUnitSpecs.model_construct(
+        ou=TEST_OU_DN, principal="CORP\\bob:GA"
+    )

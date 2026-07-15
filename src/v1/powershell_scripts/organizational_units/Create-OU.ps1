@@ -27,11 +27,11 @@ try {
         $params['Description'] = $description
     }
 
-    New-ADOrganizationalUnit @params
-
-    $ouDN = "OU=$($name),$($path)"
-    $null = Get-ADOrganizationalUnit -Identity $ouDN -ErrorAction Stop
-    Write-Output "Successfully created OU '$($ouDN)'."
+    # -PassThru returns the created object so we report AD's actual DistinguishedName
+    # rather than reconstructing "OU=$name,$path" (which would mismatch any AD-side
+    # normalisation). New-ADOrganizationalUnit throws on failure -> caught -> 502.
+    $created = New-ADOrganizationalUnit @params -PassThru
+    Write-Output "Successfully created OU '$($created.DistinguishedName)'."
 }
 catch {
     $exception = $_

@@ -257,3 +257,50 @@ def test_invalid_revoke_ou_request(client, invalid_revoke_ou_request):
         headers=headers,
     )
     assert response.status_code == 422
+
+
+# ---------------------------------------- edge-case regressions (from review)
+def test_create_ou_rejects_edge_whitespace_name(
+    client, edge_whitespace_create_ou_request
+):
+    # trailing/leading space in an OU name is malformed and breaks idempotency
+    response = client.post(
+        url=f"{BASE}/create",
+        json=jsonable_encoder(edge_whitespace_create_ou_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
+
+
+def test_rename_ou_rejects_edge_whitespace_name(
+    client, edge_whitespace_rename_ou_request
+):
+    response = client.post(
+        url=f"{BASE}/rename",
+        json=jsonable_encoder(edge_whitespace_rename_ou_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
+
+
+def test_delegate_ou_rejects_principal_injection(
+    client, injection_principal_delegate_ou_request
+):
+    # ':' in principal would smuggle a broader grant into the dsacls permission field
+    response = client.post(
+        url=f"{BASE}/delegate",
+        json=jsonable_encoder(injection_principal_delegate_ou_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
+
+
+def test_revoke_ou_rejects_principal_injection(
+    client, injection_principal_revoke_ou_request
+):
+    response = client.post(
+        url=f"{BASE}/revoke",
+        json=jsonable_encoder(injection_principal_revoke_ou_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
