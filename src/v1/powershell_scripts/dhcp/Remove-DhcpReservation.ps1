@@ -12,8 +12,10 @@ try {
 
     $existing = Get-DhcpServerv4Reservation -ComputerName $DhcpServer -IPAddress $IPAddress -ErrorAction SilentlyContinue
     if (-not $existing) {
-        Write-Output "Reservation '$IPAddress' does not exist on server $DhcpServer. Nothing to remove."
-        return
+        # Throw (like Delete-DhcpScope) rather than a benign 200: a SilentlyContinue probe
+        # cannot distinguish 'absent' from 'server unreachable / access denied', so a
+        # benign success would mask a real failure.
+        throw "Reservation '$IPAddress' does not exist on server $DhcpServer (or could not be queried)."
     }
 
     Remove-DhcpServerv4Reservation -ComputerName $DhcpServer -IPAddress $IPAddress -Confirm:$false -ErrorAction Stop

@@ -23,6 +23,12 @@ def _joined_ips(values):
     return ",".join(str(v) for v in values) if values else ""
 
 
+def _blank_to_empty(value):
+    # Whitespace-only strings are treated as absent (the .ps1 drops the empty string),
+    # so a blank value riding alongside a valid field isn't written to DHCP as spaces.
+    return value if value and value.strip() else ""
+
+
 def _run(script, **kwargs):
     return execute_script(resource="dhcp", psrp_server="dhcp", script=script, **kwargs)
 
@@ -35,7 +41,7 @@ def _option_kwargs(spec, scope_id):
         DhcpServer=spec.DhcpServer,
         DnsServers=_joined_ips(spec.DnsServers),
         Router=str(spec.Router) if spec.Router is not None else "",
-        DnsDomain=spec.DnsDomain or "",
+        DnsDomain=_blank_to_empty(spec.DnsDomain),
         WinsServers=_joined_ips(spec.WinsServers),
         OptionId=str(spec.OptionId) if spec.OptionId is not None else "",
         Value=",".join(spec.Value) if spec.Value else "",
@@ -81,8 +87,8 @@ class DhcpRepository:
             script,
             ScopeId=str(spec.ScopeId),
             DhcpServer=spec.DhcpServer,
-            Name=spec.Name or "",
-            Description=spec.Description or "",
+            Name=_blank_to_empty(spec.Name),
+            Description=_blank_to_empty(spec.Description),
             LeaseDurationDays=str(spec.LeaseDurationDays)
             if spec.LeaseDurationDays is not None
             else "",
@@ -104,8 +110,8 @@ class DhcpRepository:
             IPAddress=str(spec.IPAddress),
             ClientId=spec.ClientId,
             DhcpServer=spec.DhcpServer,
-            Name=spec.Name or "",
-            Description=spec.Description or "",
+            Name=_blank_to_empty(spec.Name),
+            Description=_blank_to_empty(spec.Description),
             Type=spec.Type.value,
         )
 
@@ -122,8 +128,8 @@ class DhcpRepository:
             IPAddress=str(spec.IPAddress),
             DhcpServer=spec.DhcpServer,
             ClientId=spec.ClientId or "",
-            Name=spec.Name or "",
-            Description=spec.Description or "",
+            Name=_blank_to_empty(spec.Name),
+            Description=_blank_to_empty(spec.Description),
             Type=spec.Type.value if spec.Type is not None else "",
         )
 

@@ -43,6 +43,17 @@ MacAddress = Annotated[
 OptionCode = Annotated[int, Field(ge=1, le=255)]
 
 
+def _str_present(v) -> bool:
+    # Validators must treat "" / "   " as absent, matching the repository (`or ""`) and
+    # the .ps1 (`-ne ''`) — otherwise an empty string slips the "provide something" gate
+    # and yields a silent no-op (or a 500 where the cmdlet needs a value).
+    return v is not None and str(v).strip() != ""
+
+
+def _list_present(v) -> bool:
+    return v is not None and len(v) > 0
+
+
 # ------------------------------------------------------------------ scope
 class UpdateDhcpScopeSpecs(BaseModel):
     ScopeId: IPvAnyAddress
@@ -54,9 +65,11 @@ class UpdateDhcpScopeSpecs(BaseModel):
 
     @model_validator(mode="after")
     def _require_one_mutable(self):
-        if all(
-            v is None
-            for v in (self.Name, self.Description, self.LeaseDurationDays, self.State)
+        if not (
+            _str_present(self.Name)
+            or _str_present(self.Description)
+            or self.LeaseDurationDays is not None
+            or self.State is not None
         ):
             raise ValueError(
                 "at least one of Name/Description/LeaseDurationDays/State must be provided"
@@ -86,9 +99,11 @@ class UpdateDhcpReservationSpecs(BaseModel):
 
     @model_validator(mode="after")
     def _require_one_mutable(self):
-        if all(
-            v is None
-            for v in (self.ClientId, self.Name, self.Description, self.Type)
+        if not (
+            _str_present(self.ClientId)
+            or _str_present(self.Name)
+            or _str_present(self.Description)
+            or self.Type is not None
         ):
             raise ValueError(
                 "at least one of ClientId/Name/Description/Type must be provided"
@@ -116,19 +131,25 @@ class _DhcpOptionSetBase(BaseModel):
 
     @model_validator(mode="after")
     def _exactly_one_mode(self):
-        # OptionId and Value are a pair
-        if (self.OptionId is None) ^ (self.Value is None):
-            raise ValueError("OptionId and Value must be provided together")
+        # Generic mode: OptionId and a NON-EMPTY Value list, together. An empty Value
+        # list (or one without the other) is a degenerate write, not a valid option.
+        if (self.OptionId is not None) and not _list_present(self.Value):
+            raise ValueError("OptionId requires a non-empty Value list")
+        if _list_present(self.Value) and self.OptionId is None:
+            raise ValueError("Value requires OptionId")
         # Value elements are transported comma-joined and re-split in PowerShell, so a
         # literal comma inside one element would be silently split into two values.
-        # Reject it at the boundary (422) rather than corrupt the option silently.
         if self.Value is not None and any("," in v for v in self.Value):
             raise ValueError("option Value elements must not contain a comma")
-        has_named = any(
-            v is not None
-            for v in (self.DnsServers, self.Router, self.DnsDomain, self.WinsServers)
+        # Named mode: effective-emptiness so ""/[] don't slip the gate (they would
+        # reach the .ps1 as "" and be dropped -> a degenerate no-option write / 500).
+        has_named = (
+            _list_present(self.DnsServers)
+            or self.Router is not None
+            or _str_present(self.DnsDomain)
+            or _list_present(self.WinsServers)
         )
-        has_generic = self.OptionId is not None and self.Value is not None
+        has_generic = self.OptionId is not None and _list_present(self.Value)
         if has_named and has_generic:
             raise ValueError(
                 "provide EITHER named option fields OR OptionId+Value, not both"

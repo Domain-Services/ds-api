@@ -15,8 +15,9 @@ try {
     $existing = Get-DhcpServerv4ExclusionRange -ComputerName $DhcpServer -ScopeId $ScopeId -ErrorAction SilentlyContinue |
         Where-Object { $_.StartRange.IPAddressToString -eq $StartRange -and $_.EndRange.IPAddressToString -eq $EndRange }
     if (-not $existing) {
-        Write-Output "Exclusion range $StartRange-$EndRange does not exist in scope $ScopeId. Nothing to remove."
-        return
+        # Throw (like Delete-DhcpScope) rather than a benign 200: a SilentlyContinue probe
+        # cannot distinguish 'absent' from 'server unreachable / access denied'.
+        throw "Exclusion range $StartRange-$EndRange does not exist in scope $ScopeId (or could not be queried)."
     }
 
     Remove-DhcpServerv4ExclusionRange -ComputerName $DhcpServer -ScopeId $ScopeId `

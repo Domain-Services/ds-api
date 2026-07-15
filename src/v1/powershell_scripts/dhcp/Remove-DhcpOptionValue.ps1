@@ -16,8 +16,9 @@ try {
 
     $existing = Get-DhcpServerv4OptionValue @getParams -ErrorAction SilentlyContinue
     if (-not $existing) {
-        Write-Output "Option $OptionId is not configured. Nothing to remove."
-        return
+        # Throw (like Delete-DhcpScope) rather than a benign 200: a SilentlyContinue probe
+        # cannot distinguish 'not configured' from 'server unreachable / access denied'.
+        throw "Option $OptionId is not configured (or could not be queried)."
     }
 
     $rmParams = @{ ComputerName = $DhcpServer; OptionId = [int]$OptionId }
