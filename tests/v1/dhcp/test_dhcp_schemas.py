@@ -56,3 +56,14 @@ def test_option_rejects_empty_named_field():
 def test_option_rejects_empty_value_list():
     with pytest.raises(ValidationError):
         SetDhcpScopeOptionSpecs(ScopeId="10.0.0.0", DhcpServer="d", OptionId=6, Value=[])
+
+
+# --- DHCPv4-only cmdlets: reject IPv6 at the boundary (422), not a downstream 502 ---
+def test_ipv6_scope_id_rejected():
+    with pytest.raises(ValidationError):
+        UpdateDhcpScopeSpecs(ScopeId="fe80::1", DhcpServer="d", Name="x")
+
+
+def test_ipv6_option_value_rejected():
+    with pytest.raises(ValidationError):
+        SetDhcpScopeOptionSpecs(ScopeId="10.0.0.0", DhcpServer="d", DnsServers=["::1"])

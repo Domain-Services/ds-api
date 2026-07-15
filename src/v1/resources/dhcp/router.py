@@ -1,7 +1,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic.networks import IPvAnyAddress
+from pydantic.networks import IPv4Address
 from t.logger import PlatformLogger
 
 from .constants import (
@@ -208,7 +208,7 @@ def get_dhcp_scopes(DhcpServer: str, req: Request):
 
 
 @router.get("/getDhcpReservations", response_model=List[DhcpReservationResponse])
-def get_dhcp_reservations(DhcpServer: str, ScopeId: IPvAnyAddress, req: Request):
+def get_dhcp_reservations(DhcpServer: str, ScopeId: IPv4Address, req: Request):
     logger = PlatformLogger(DHCP_RESERVATION_OBJECT, req.url.path, req.method)
     try:
         return DhcpReservationService.getDhcpReservations(
@@ -223,7 +223,7 @@ def get_dhcp_reservations(DhcpServer: str, ScopeId: IPvAnyAddress, req: Request)
 
 @router.get("/getDhcpScopeOptions", response_model=List[DhcpOptionResponse])
 def get_dhcp_scope_options(
-    DhcpServer: str, req: Request, ScopeId: Optional[IPvAnyAddress] = None
+    DhcpServer: str, req: Request, ScopeId: Optional[IPv4Address] = None
 ):
     logger = PlatformLogger(DHCP_OPTION_OBJECT, req.url.path, req.method)
     try:
@@ -236,7 +236,7 @@ def get_dhcp_scope_options(
 
 
 @router.get("/getDhcpExclusionRanges", response_model=List[DhcpExclusionRangeResponse])
-def get_dhcp_exclusion_ranges(DhcpServer: str, ScopeId: IPvAnyAddress, req: Request):
+def get_dhcp_exclusion_ranges(DhcpServer: str, ScopeId: IPv4Address, req: Request):
     logger = PlatformLogger(DHCP_EXCLUSION_OBJECT, req.url.path, req.method)
     try:
         return DhcpExclusionService.getDhcpExclusionRanges(

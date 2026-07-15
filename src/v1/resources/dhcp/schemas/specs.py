@@ -2,21 +2,21 @@ from enum import Enum
 from typing import Annotated, List, Optional
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
-from pydantic.networks import IPvAnyAddress
+from pydantic.networks import IPv4Address
 
 
 # ------------------------------------------------------------------ existing
 class CreateDhcpScopeSpecs(BaseModel):
     ScopeName: str
-    StartRange: IPvAnyAddress
-    EndRange: IPvAnyAddress
-    SubnetMask: IPvAnyAddress
-    Router: IPvAnyAddress
+    StartRange: IPv4Address
+    EndRange: IPv4Address
+    SubnetMask: IPv4Address
+    Router: IPv4Address
     DhcpServer: str
 
 
 class DeleteDhcpScopeSpecs(BaseModel):
-    ScopeId: IPvAnyAddress
+    ScopeId: IPv4Address
     ScopeName: str
     DhcpServer: str
 
@@ -56,7 +56,7 @@ def _list_present(v) -> bool:
 
 # ------------------------------------------------------------------ scope
 class UpdateDhcpScopeSpecs(BaseModel):
-    ScopeId: IPvAnyAddress
+    ScopeId: IPv4Address
     DhcpServer: str
     Name: Optional[str] = None
     Description: Optional[str] = None
@@ -79,8 +79,8 @@ class UpdateDhcpScopeSpecs(BaseModel):
 
 # --------------------------------------------------------------- reservation
 class CreateDhcpReservationSpecs(BaseModel):
-    ScopeId: IPvAnyAddress
-    IPAddress: IPvAnyAddress
+    ScopeId: IPv4Address
+    IPAddress: IPv4Address
     ClientId: MacAddress
     DhcpServer: str
     Name: Optional[str] = None
@@ -90,7 +90,7 @@ class CreateDhcpReservationSpecs(BaseModel):
 
 class UpdateDhcpReservationSpecs(BaseModel):
     # keyed on IPAddress (Set-DhcpServerv4Reservation identifies by IP, not ScopeId)
-    IPAddress: IPvAnyAddress
+    IPAddress: IPv4Address
     DhcpServer: str
     ClientId: Optional[MacAddress] = None
     Name: Optional[str] = None
@@ -113,7 +113,7 @@ class UpdateDhcpReservationSpecs(BaseModel):
 
 class DeleteDhcpReservationSpecs(BaseModel):
     # by IPAddress only — never a bare ScopeId (which would wipe the whole scope).
-    IPAddress: IPvAnyAddress
+    IPAddress: IPv4Address
     DhcpServer: str
 
 
@@ -121,10 +121,10 @@ class DeleteDhcpReservationSpecs(BaseModel):
 class _DhcpOptionSetBase(BaseModel):
     DhcpServer: str
     # named convenience (map to -DnsServer/-Router/-DnsDomain/-WinsServer)
-    DnsServers: Optional[List[IPvAnyAddress]] = None
-    Router: Optional[IPvAnyAddress] = None
+    DnsServers: Optional[List[IPv4Address]] = None
+    Router: Optional[IPv4Address] = None
     DnsDomain: Optional[str] = None
-    WinsServers: Optional[List[IPvAnyAddress]] = None
+    WinsServers: Optional[List[IPv4Address]] = None
     # generic escape hatch (map to -OptionId -Value)
     OptionId: Optional[OptionCode] = None
     Value: Optional[List[str]] = None
@@ -162,7 +162,7 @@ class _DhcpOptionSetBase(BaseModel):
 
 
 class SetDhcpScopeOptionSpecs(_DhcpOptionSetBase):
-    ScopeId: IPvAnyAddress
+    ScopeId: IPv4Address
 
 
 class SetDhcpServerOptionSpecs(_DhcpOptionSetBase):
@@ -170,7 +170,7 @@ class SetDhcpServerOptionSpecs(_DhcpOptionSetBase):
 
 
 class RemoveDhcpScopeOptionSpecs(BaseModel):
-    ScopeId: IPvAnyAddress
+    ScopeId: IPv4Address
     OptionId: OptionCode
     DhcpServer: str
 
@@ -182,14 +182,14 @@ class RemoveDhcpServerOptionSpecs(BaseModel):
 
 # ----------------------------------------------------------------- exclusions
 class AddDhcpExclusionRangeSpecs(BaseModel):
-    ScopeId: IPvAnyAddress
-    StartRange: IPvAnyAddress
-    EndRange: IPvAnyAddress
+    ScopeId: IPv4Address
+    StartRange: IPv4Address
+    EndRange: IPv4Address
     DhcpServer: str
 
 
 class RemoveDhcpExclusionRangeSpecs(BaseModel):
-    ScopeId: IPvAnyAddress
-    StartRange: IPvAnyAddress
-    EndRange: IPvAnyAddress
+    ScopeId: IPv4Address
+    StartRange: IPv4Address
+    EndRange: IPv4Address
     DhcpServer: str
