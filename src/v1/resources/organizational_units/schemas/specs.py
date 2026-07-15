@@ -93,8 +93,10 @@ class SetOrganizationalUnitPropertiesSpecs(BaseModel):
     @model_validator(mode="after")
     def _require_at_least_one(self):
         # Reject a no-op edit at the boundary (422) rather than silently doing
-        # nothing downstream.
-        if self.description is None and self.managedBy is None:
+        # nothing downstream. Empty/whitespace-only strings count as absent —
+        # the repository collapses them to "" and the .ps1 skips them, so they
+        # would otherwise slip past this guard and yield a silent 200 no-op.
+        if not (self.description or "").strip() and not (self.managedBy or "").strip():
             raise ValueError(
                 "at least one of 'description' or 'managedBy' must be provided"
             )

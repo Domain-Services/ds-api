@@ -110,6 +110,15 @@ def noop_set_ou_properties_request(noop_set_ou_properties_specs, valid_metadata)
     )
 
 
+@pytest.fixture
+def empty_string_set_ou_properties_request(
+    empty_string_set_ou_properties_specs, valid_metadata
+):
+    return SetOrganizationalUnitPropertiesRequest(
+        metadata=valid_metadata, spec=empty_string_set_ou_properties_specs
+    )
+
+
 # ------------------------------------------------------------------ protect
 @pytest.fixture
 def valid_protect_ou_request(valid_protect_ou_specs, valid_metadata):

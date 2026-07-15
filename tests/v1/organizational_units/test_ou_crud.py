@@ -132,6 +132,18 @@ def test_set_ou_properties_rejects_noop(client, noop_set_ou_properties_request):
     assert response.status_code == 422
 
 
+def test_set_ou_properties_rejects_empty_string(
+    client, empty_string_set_ou_properties_request
+):
+    # regression: description="" must be treated as absent (422), not a silent no-op
+    response = client.post(
+        url=f"{BASE}/set-properties",
+        json=jsonable_encoder(empty_string_set_ou_properties_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
+
+
 # --------------------------------------------------------------- protect
 def test_valid_protect_ou_request(client, valid_protect_ou_request):
     response = client.post(

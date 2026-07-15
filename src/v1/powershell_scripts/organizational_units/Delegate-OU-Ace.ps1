@@ -27,6 +27,12 @@ try {
     elseif ($objectType -ne '') {
         $rule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule($sid, $adRights, $acType, ([Guid]$objectType), $inherit)
     }
+    elseif ($inheritedObjectType -ne '') {
+        # inheritedObjectType alone scopes an inheriting ACE to one descendant
+        # class; without this branch it would fall through and be silently dropped,
+        # over-granting to ALL descendant classes.
+        $rule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule($sid, $adRights, $acType, $inherit, ([Guid]$inheritedObjectType))
+    }
     else {
         $rule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule($sid, $adRights, $acType, $inherit)
     }

@@ -111,6 +111,15 @@ def noop_set_ou_properties_specs():
     return SetOrganizationalUnitPropertiesSpecs.model_construct(ou=TEST_OU_DN)
 
 
+@pytest.fixture
+def empty_string_set_ou_properties_specs():
+    # ou present, description="" (empty, not None) → treated as absent → 422.
+    # model_construct because a normal ctor would already raise the validator.
+    return SetOrganizationalUnitPropertiesSpecs.model_construct(
+        ou=TEST_OU_DN, description=""
+    )
+
+
 # ------------------------------------------------------------------ protect
 @pytest.fixture
 def valid_protect_ou_specs():
