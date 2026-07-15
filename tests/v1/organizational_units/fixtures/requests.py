@@ -240,3 +240,44 @@ def injection_principal_revoke_ou_request(
     return RevokeOrganizationalUnitRequest(
         metadata=valid_metadata, spec=injection_principal_revoke_ou_specs
     )
+
+
+@pytest.fixture
+def invalid_guid_delegate_ace_ou_request(
+    invalid_guid_delegate_ace_ou_specs, valid_metadata
+):
+    return DelegateAceOrganizationalUnitRequest(
+        metadata=valid_metadata, spec=invalid_guid_delegate_ace_ou_specs
+    )
+
+
+@pytest.fixture
+def blank_dn_delete_ou_request(blank_dn_delete_ou_specs, valid_metadata):
+    return DeleteOrganizationalUnitRequest(
+        metadata=valid_metadata, spec=blank_dn_delete_ou_specs
+    )
+
+
+@pytest.fixture
+def nonbool_protected_create_ou_request(
+    nonbool_protected_create_ou_specs, valid_metadata
+):
+    return CreateOrganizationalUnitRequest(
+        metadata=valid_metadata, spec=nonbool_protected_create_ou_specs
+    )
+
+
+@pytest.fixture
+def nonbool_recursive_delete_ou_request(
+    nonbool_recursive_delete_ou_specs, valid_metadata
+):
+    return DeleteOrganizationalUnitRequest(
+        metadata=valid_metadata, spec=nonbool_recursive_delete_ou_specs
+    )
+
+
+@pytest.fixture
+def dot_name_create_ou_request(dot_name_create_ou_specs, valid_metadata):
+    return CreateOrganizationalUnitRequest(
+        metadata=valid_metadata, spec=dot_name_create_ou_specs
+    )

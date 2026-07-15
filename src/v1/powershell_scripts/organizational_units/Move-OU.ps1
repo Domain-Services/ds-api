@@ -4,16 +4,14 @@ $targetPath = '{{ targetPath }}'
 try {
     $target = Get-ADOrganizationalUnit -Identity $ou -ErrorAction SilentlyContinue
     if (-not $target) {
-        Write-Output "OU '$($ou)' does not exist."
-        exit
+        throw "OU '$($ou)' does not exist."
     }
 
     try {
         $null = Get-ADObject -Identity $targetPath -ErrorAction Stop
     }
     catch {
-        Write-Output "The target path '$($targetPath)' does not exist. OU not moved."
-        exit
+        throw "The target path '$($targetPath)' does not exist. OU not moved."
     }
 
     # A protected OU cannot be moved (ProtectedFromAccidentalDeletion denies the

@@ -3,8 +3,7 @@ $ou = '{{ ou }}'
 try {
     $target = Get-ADOrganizationalUnit -Identity $ou -ErrorAction SilentlyContinue
     if (-not $target) {
-        Write-Output "OU '$($ou)' does not exist."
-        exit
+        throw "OU '$($ou)' does not exist."
     }
 
     Set-ADOrganizationalUnit -Identity $ou -ProtectedFromAccidentalDeletion $true

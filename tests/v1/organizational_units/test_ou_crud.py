@@ -304,3 +304,56 @@ def test_revoke_ou_rejects_principal_injection(
         headers=headers,
     )
     assert response.status_code == 422
+
+
+def test_delegate_ace_ou_rejects_malformed_guid(
+    client, invalid_guid_delegate_ace_ou_request
+):
+    response = client.post(
+        url=f"{BASE}/delegate-ace",
+        json=jsonable_encoder(invalid_guid_delegate_ace_ou_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
+
+
+def test_delete_ou_rejects_blank_dn(client, blank_dn_delete_ou_request):
+    response = client.request(
+        url=f"{BASE}/delete",
+        method="DELETE",
+        json=jsonable_encoder(blank_dn_delete_ou_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
+
+
+def test_create_ou_rejects_nonbool_protected(
+    client, nonbool_protected_create_ou_request
+):
+    response = client.post(
+        url=f"{BASE}/create",
+        json=jsonable_encoder(nonbool_protected_create_ou_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
+
+
+def test_delete_ou_rejects_nonbool_recursive(
+    client, nonbool_recursive_delete_ou_request
+):
+    response = client.request(
+        url=f"{BASE}/delete",
+        method="DELETE",
+        json=jsonable_encoder(nonbool_recursive_delete_ou_request),
+        headers=headers,
+    )
+    assert response.status_code == 422
+
+
+def test_create_ou_rejects_punctuation_only_name(client, dot_name_create_ou_request):
+    response = client.post(
+        url=f"{BASE}/create",
+        json=jsonable_encoder(dot_name_create_ou_request),
+        headers=headers,
+    )
+    assert response.status_code == 422

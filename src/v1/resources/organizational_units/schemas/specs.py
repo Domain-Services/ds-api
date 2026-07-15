@@ -1,16 +1,32 @@
 from enum import Enum
 from typing import Annotated, Optional
 
-from pydantic import AfterValidator, BaseModel, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    StrictBool,
+    StringConstraints,
+    model_validator,
+)
 
 from ..constants import OU_NAME_MAX_LENGTH
 
 
-def _no_edge_whitespace(v: str) -> str:
+def _valid_ou_name(v: str) -> str:
     # A leading/trailing (or all-)whitespace RDN is malformed and defeats the
     # idempotency guard (AD trims stored RDNs, so "Sales " never matches "Sales").
     if v != v.strip():
         raise ValueError("must not have leading or trailing whitespace")
+    # Reject punctuation-only names ('.', '..', '._-') which are pathological RDNs.
+    if not any(c.isalnum() for c in v):
+        raise ValueError("must contain at least one letter or digit")
+    return v
+
+
+def _not_blank(v: str) -> str:
+    # min_length=1 rejects "" but not "   "; a whitespace-only DN is never valid.
+    if not v.strip():
+        raise ValueError("must not be blank")
     return v
 
 
@@ -61,13 +77,22 @@ OuName = Annotated[
         max_length=OU_NAME_MAX_LENGTH,
         pattern=r"^[A-Za-z0-9 ._-]+$",
     ),
-    AfterValidator(_no_edge_whitespace),
+    AfterValidator(_valid_ou_name),
 ]
 
 # DNs (ou/path/targetPath) contain '= , space' and cannot be tightly whitelisted;
-# left as free non-empty strings, validated for existence at runtime (exactly how
+# left as free non-blank strings, validated for existence at runtime (exactly how
 # the users resource treats its OU field). Injection is neutralised by escape_kwargs.
-DistinguishedName = Annotated[str, StringConstraints(min_length=1)]
+DistinguishedName = Annotated[str, StringConstraints(min_length=1), AfterValidator(_not_blank)]
+
+# GUID for the raw-ACE objectType/inheritedObjectType. Validated at the boundary so a
+# malformed GUID is a 422 rather than a downstream [Guid] cast failure (502).
+GuidStr = Annotated[
+    str,
+    StringConstraints(
+        pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    ),
+]
 
 # Principal (DOMAIN\name or a bare name — NOT a DN, which the ACE/dsacls paths can't
 # resolve). A ':' or ';' MUST be rejected: dsacls parses "trustee:permission", so a
@@ -87,12 +112,16 @@ class CreateOrganizationalUnitSpecs(BaseModel):
     name: OuName
     path: DistinguishedName
     description: Optional[str] = None
-    protected: bool = True
+    # StrictBool: only a real JSON boolean, never "yes"/"true"/1 — a stringy value
+    # silently disabling accidental-deletion protection is a security footgun.
+    protected: StrictBool = True
 
 
 class DeleteOrganizationalUnitSpecs(BaseModel):
     ou: DistinguishedName
-    recursive: bool = False
+    # StrictBool: a stringy truthy value must not silently escalate into a
+    # protected-subtree recursive delete.
+    recursive: StrictBool = False
 
 
 class RenameOrganizationalUnitSpecs(BaseModel):
@@ -142,9 +171,9 @@ class DelegateAceOrganizationalUnitSpecs(BaseModel):
     principal: Principal
     rights: ADRights
     accessControlType: AccessControlType = AccessControlType.ALLOW
-    objectType: Optional[str] = None
+    objectType: Optional[GuidStr] = None
     inheritanceType: InheritanceType = InheritanceType.ALL
-    inheritedObjectType: Optional[str] = None
+    inheritedObjectType: Optional[GuidStr] = None
 
 
 class RevokeOrganizationalUnitSpecs(BaseModel):

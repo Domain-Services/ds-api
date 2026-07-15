@@ -5,8 +5,7 @@ $managedBy = '{{ managedBy }}'
 try {
     $target = Get-ADOrganizationalUnit -Identity $ou -ErrorAction SilentlyContinue
     if (-not $target) {
-        Write-Output "OU '$($ou)' does not exist."
-        exit
+        throw "OU '$($ou)' does not exist."
     }
 
     $params = @{ Identity = $ou }

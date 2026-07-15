@@ -9,8 +9,9 @@ try {
         $null = Get-ADObject -Identity $path -ErrorAction Stop
     }
     catch {
-        Write-Output "The parent path '$($path)' does not exist. OU not created."
-        exit
+        # Can't create under a missing parent — an error (502), not a benign 200.
+        # (A duplicate OU, by contrast, stays a benign 200: the desired end state exists.)
+        throw "The parent path '$($path)' does not exist. OU not created."
     }
 
     if (Get-ADOrganizationalUnit -Filter "Name -eq '$name'" -SearchBase $path -SearchScope OneLevel -ErrorAction SilentlyContinue) {

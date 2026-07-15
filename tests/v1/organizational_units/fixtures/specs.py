@@ -225,3 +225,35 @@ def injection_principal_revoke_ou_specs():
     return RevokeOrganizationalUnitSpecs.model_construct(
         ou=TEST_OU_DN, principal="CORP\\bob:GA"
     )
+
+
+# --- boundary-hardening regressions (malformed GUID / blank DN / non-bool flag /
+#     punctuation-only name must all 422 rather than fail at AD runtime) ---
+@pytest.fixture
+def invalid_guid_delegate_ace_ou_specs():
+    return DelegateAceOrganizationalUnitSpecs.model_construct(
+        ou=TEST_OU_DN, principal=TEST_PRINCIPAL, rights=TEST_RIGHTS, objectType="not-a-guid"
+    )
+
+
+@pytest.fixture
+def blank_dn_delete_ou_specs():
+    return DeleteOrganizationalUnitSpecs.model_construct(ou="   ")
+
+
+@pytest.fixture
+def nonbool_protected_create_ou_specs():
+    # StrictBool: a stringy "true" must not silently coerce
+    return CreateOrganizationalUnitSpecs.model_construct(
+        name=TEST_OU_NAME, path=TEST_OU_PATH, protected="true"
+    )
+
+
+@pytest.fixture
+def nonbool_recursive_delete_ou_specs():
+    return DeleteOrganizationalUnitSpecs.model_construct(ou=TEST_OU_DN, recursive="yes")
+
+
+@pytest.fixture
+def dot_name_create_ou_specs():
+    return CreateOrganizationalUnitSpecs.model_construct(name="..", path=TEST_OU_PATH)
