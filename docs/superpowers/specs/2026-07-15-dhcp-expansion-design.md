@@ -125,6 +125,32 @@ All cmdlets **verified against MS Learn (winserver2025-ps)**.
   has **no tests today**.
 - **No** `main.py` change (same `dhcp_router`).
 
+## 4.1 Multi-agent review outcome (2026-07-15)
+
+A 6-lens adversarial workflow (conventions-wiring, schemas-validation, powershell-
+mutations, options-and-reads, tests, injection-boundary; each finding refuted by an
+independent skeptic) produced **3 confirmed defects**, all fixed + regression-tested;
+behavioral pwsh harnesses (10/10) and the wiring check (16/16 methods 1:1) passed clean:
+
+1. **SECURITY — Unicode-quote-homoglyph RCE (shared `psrp/script_handler.py`).**
+   `escape_kwargs` doubled only ASCII `'` (U+0027), but PowerShell also treats U+2018/
+   2019/201A/201B as single-quote delimiters — so a free-string field (`Name`,
+   `Description`, `DnsDomain`, `DhcpServer`, generic `Value`, …) could close a
+   `'{{ x }}'` literal and inject PowerShell. On the **no-auth** DHCP router that is an
+   unauthenticated RCE. **Empirically verified** (`"x’; <code>; #"` executes `<code>`
+   before the fix, is contained after). **Fixed** by normalising the homoglyphs to ASCII
+   `'` before doubling. Pre-existing shared infra used by *every* resource; this DHCP
+   expansion (7 new unauthenticated free-string fields) widened the exposure. The fix is
+   additive (no effect on inputs lacking those chars).
+2. **`getDhcpScopeOptions` 500 on numeric option values.** `DhcpOptionResponse.Value`
+   was `list[str]`, but numeric DHCP options (lease time, etc.) serialise as JSON
+   numbers → `ResponseValidationError` → 500 on a successful read. **Fixed:** a
+   `field_validator` coerces any scalar/number to `list[str]`, and the read script
+   stringifies values.
+3. **Generic option `Value` comma corruption.** A `Value` element containing a comma was
+   silently split by the `,`-join → PS `-split ','` transport. **Fixed:** rejected at
+   the boundary (422). (Named IP-list fields are immune — IPs never contain commas.)
+
 ## 5. Verification (and honest limits)
 
 Runnable here: `py_compile`; `pwsh` AST parse of every `.ps1` (raw + rendered);
