@@ -273,21 +273,37 @@ fixes beyond §4.1:
    aborts (→502) before any removal. Also `Create-OU` now uses `-PassThru` for the
    real DN instead of reconstructing it.
 
-**Verified fail-safe, deferred by design (documented, not defects):**
+## 4.3 Remaining edge-case fixes (2026-07-15)
+
+A follow-up pass ("fix all") resolved the rest of the deferred items:
+
+- **Not-found → 502 (chosen: "502 for OU + flag the rest").** `rename`/`move`/
+  `set-properties`/`protect`/`unprotect` on a missing OU, and `create` under a missing
+  parent, now `throw` → 502 instead of a benign 200 that masked the failure.
+  `delete`-not-found and `create`-duplicate stay benign 200 (the desired end state is
+  reached — idempotent). **Follow-up:** `users`/`svc_users`/`computers` still return
+  200 on not-found (the convention this OU work originally mirrored); align them in a
+  later pass.
+- **Boundary hardening (422 instead of a runtime 502):** `objectType`/
+  `inheritedObjectType` are GUID-format-validated; `ou`/`path`/`targetPath` reject
+  blank/whitespace-only values; `protected`/`recursive` are **`StrictBool`** (only a
+  real JSON boolean — `"yes"`/`"true"`/`1` are 422, closing the "stringy truthy
+  silently escalates a recursive delete" footgun); OU `name` must contain ≥1
+  alphanumeric (blocks `.`/`..`/`._-`).
+
+**Still deferred by design (documented, not defects):**
 
 - `recursive=true` is an unconditional force (unprotect subtree + recursive delete) —
-  the approved "explicit force flags" behaviour (§3.5). Not a bug; it is the force flag.
-- Not-found on a mutate op (rename/move/set/protect/unprotect) returns a benign 200,
-  matching the repo-wide convention (`users`/`svc_users` do the same). Fails safe
-  (nothing is mutated).
+  the approved "explicit force flags" behaviour (§3.5). It *is* the force flag.
 - `revoke` (`dsacls /R`) removes *all* of a principal's ACEs and reports success even
   when the principal had none — best-effort by design (§3.4).
 - Bare (domainless) `principal` may resolve to a BUILTIN/well-known account on the raw
   ACE path; callers should domain-qualify (`DOMAIN\name`).
-- Malformed-GUID `objectType`/`inheritedObjectType` and whitespace-only DNs pass the
-  boundary and fail at AD runtime (502), never a wrong grant.
-- Bool coercion is pydantic's default lax set; typos that aren't in the truthy/falsey
-  vocabulary fail closed (422). `protected` defaults to `True` (safe).
+- Raw-ACE `inheritanceType` defaults to `All` (the common "delegate over the subtree"
+  intent); the caller sends `rights` explicitly, so this is a documented default.
+- Recursive delete is non-transactional (AD cannot atomically clear-then-remove); the
+  `-ErrorAction Stop` on the clear (§4.2) aborts before the destructive remove, which
+  is the best available mitigation.
 
 ## 5. Out of scope
 
