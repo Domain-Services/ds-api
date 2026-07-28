@@ -27,9 +27,8 @@ def valid_create_computer_specs():
 
 @pytest.fixture
 def invalid_create_computer_specs():
-    return CreateComputerObjectSpecs.model_construct(
-        computerName="ihateilaicohenihatetalshuclitzki", OU=TEST_OU_NAME
-    )
+    # omit required OU -> 422 (the old over-long-name case is now a valid long name)
+    return CreateComputerObjectSpecs.model_construct(computerName=TEST_COMPUTER_NAME)
 
 
 @pytest.fixture
@@ -39,6 +38,5 @@ def valid_remove_computer_specs():
 
 @pytest.fixture
 def invalid_remove_computer_specs():
-    return RemoveComputerObjectSpecs.model_construct(
-        computerName="ihateilaicohenihatetalshuclitzki", OU=TEST_OU_NAME
-    )
+    # omit required OU -> 422
+    return RemoveComputerObjectSpecs.model_construct(computerName=TEST_COMPUTER_NAME)

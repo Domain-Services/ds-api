@@ -1,8 +1,5 @@
-from typing import Annotated
+from pydantic import BaseModel
 
-from pydantic import BaseModel, StringConstraints
-
-from ..constants import COMPUTER_OBJ_MAX_CHARACTERS
 
 class ComputerNameGeneratorSpecs(BaseModel):
     role: str
@@ -11,25 +8,18 @@ class ComputerNameGeneratorSpecs(BaseModel):
 
 
 class CreateComputerObjectSpecs(BaseModel):
-    computerName: Annotated[
-        str,
-        StringConstraints(max_length=COMPUTER_OBJ_MAX_CHARACTERS),
-    ]
+    # No length cap: AD enforces its own limits (NetBIOS truncation / sAMAccountName)
+    # at runtime. Names longer than the legacy 15-char NetBIOS limit are allowed.
+    computerName: str
     OU: str
 
 
 class RemoveComputerObjectSpecs(BaseModel):
-    computerName: Annotated[
-        str,
-        StringConstraints(max_length=COMPUTER_OBJ_MAX_CHARACTERS),
-    ]
+    computerName: str
     OU: str
 
 
 class MoveComputerObjectSpecs(BaseModel):
-    computerName: Annotated[
-        str,
-        StringConstraints(max_length=COMPUTER_OBJ_MAX_CHARACTERS),
-    ]
+    computerName: str
     srcOU: str
     dstOU: str
