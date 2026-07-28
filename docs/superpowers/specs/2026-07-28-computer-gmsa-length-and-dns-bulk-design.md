@@ -101,6 +101,23 @@ validation of the bulk-row union + the relaxed computer/gMSA specs; the base64 r
 a stubbed-cmdlet behavioral run of `Create-DNSRecordsBulk.ps1`. Not runnable here (needs
 `t` + `.env` + a live DNS server): full `pytest` and live record creation — reported as such.
 
+## Review outcome (2026-07-28)
+
+A 5-lens adversarial review (cap-removal, bulk-validation, bulk-powershell,
+router-transport-injection, tests-wiring; each finding refuted by 3 skeptics) plus
+deterministic checks (compile, pydantic union accept/reject, full CSV→validate flow,
+base64 round-trip, a stubbed-cmdlet bulk run with per-row error isolation) produced
+**1 confirmed defect**, fixed + regression-tested:
+
+- **Non-UTF-8 bulk upload returned 502 instead of 422.** `file_bytes.decode("utf-8-sig")`
+  ran before any validation, so a binary/non-UTF-8 file raised `UnicodeDecodeError` →
+  the generic `except → 502`. A malformed upload is a client error → now caught and raised
+  as `BulkDnsValidationError` → 422.
+
+Cap-removal, bulk validation, the bulk PowerShell script, and the base64 transport were
+found clean (base64's quote-free alphabet makes value corruption/injection structurally
+impossible; every record type maps to the correct `Add-DnsServerResourceRecord*` params).
+
 ## Out of scope
 - Bulk **delete**/update (only create); zone creation; DNSSEC; IPv6 (AAAA).
 - OU resource (already exists — unchanged).
