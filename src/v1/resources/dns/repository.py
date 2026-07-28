@@ -77,3 +77,15 @@ class DnsRepository:
             recordType="CNAME",
             zone=spec.zone,
         )
+
+    @staticmethod
+    def CreateDNSRecordsBulk(records_b64: str, logger: PlatformLogger):
+        # records_b64 is base64(JSON list of validated rows); the .ps1 decodes it, so no
+        # value can break out of a PS literal (base64's alphabet has no quotes).
+        script = "Create-DNSRecordsBulk.ps1"
+        logger.info(f"Executing script {script} to create DNS records in bulk")
+        return execute_script(
+            resource="dns",
+            script=script,
+            recordsB64=records_b64,
+        )
