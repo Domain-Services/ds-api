@@ -130,7 +130,13 @@ class DnsService:
     ) -> BulkDnsResponse:
         # validate-all-then-create: any invalid row aborts the whole batch (422) before
         # anything is written; valid rows are created in one PowerShell pass.
-        text = file_bytes.decode("utf-8-sig")
+        try:
+            text = file_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            # a non-UTF-8 / binary upload is a client error (422), not a gateway error (502)
+            raise BulkDnsValidationError(
+                [{"row": 0, "error": "uploaded file is not valid UTF-8 text (expected a CSV)"}]
+            )
         validated = _validate_rows(text)  # raises BulkDnsValidationError -> 422
         logger.info(f"Bulk DNS: {len(validated)} valid rows, creating")
 

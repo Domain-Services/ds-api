@@ -44,3 +44,13 @@ def test_bulk_unknown_type_rejected(client):
     csv_text = "type,name,zone,data\nSRV,_x,corp.local,foo\n"
     response = _upload(client, csv_text)
     assert response.status_code == 422
+
+
+def test_bulk_non_utf8_upload_rejected(client):
+    # a binary / non-UTF-8 file is a client error (422), not a gateway error (502)
+    response = client.post(
+        URL,
+        files={"file": ("records.csv", b"\xff\xfe\x00\x01bad", "text/csv")},
+        headers=headers,
+    )
+    assert response.status_code == 422
