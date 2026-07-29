@@ -1,15 +1,12 @@
 from typing import Annotated
 
 from fastapi import Query
-from pydantic import BaseModel, StringConstraints
-
-from ..constants import COMPUTER_OBJ_MAX_CHARACTERS
+from pydantic import BaseModel
 
 
 class ComputerNameGeneratorResponse(BaseModel):
     hostname: Annotated[
         str,
-        StringConstraints(max_length=COMPUTER_OBJ_MAX_CHARACTERS),
         Query(
             description="The hostname of the server, also the name of the computer object in Active Directory"
         ),

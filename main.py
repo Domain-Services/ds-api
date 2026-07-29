@@ -13,6 +13,7 @@ from src.v1.resources.computers.router import router as computers_router
 from src.v1.resources.dhcp.router import router as dhcp_router
 from src.v1.resources.dns.router import router as dns_router
 from src.v1.resources.gmsa.router import router as gmsa_router
+from src.v1.resources.organizational_units.router import router as ou_router
 from src.v1.resources.svc_users.router import router as svc
 from src.v1.resources.users.router import router as users_router
 
@@ -55,6 +56,12 @@ app.include_router(
     users_router,
     prefix="/api/v1/users",
     tags=["Users - v1"],
+    dependencies=[Depends(verify_token)],
+)
+app.include_router(
+    ou_router,
+    prefix="/api/v1/ou",
+    tags=["OU - v1"],
     dependencies=[Depends(verify_token)],
 )
 

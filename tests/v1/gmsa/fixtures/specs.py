@@ -20,8 +20,9 @@ def valid_create_gmsa_user_specs():
 
 @pytest.fixture
 def invalid_create_gmsa_user_specs():
+    # omit required OUPath -> 422 (the old over-long-name case is now a valid long name)
     return CreateGMSASpecs.model_construct(
-        accountName="tomer22222222222222222", accountDescription="tomer242252524224245245255", allowedPrincipals="DEV-FEIN", domain="domain", OUPath="test")
+        accountName="tomer2", accountDescription="asd", allowedPrincipals="DEV-FEIN", domain="domain")
 
 @pytest.fixture
 def valid_remove_gmsa_user_specs():
@@ -30,6 +31,5 @@ def valid_remove_gmsa_user_specs():
 
 @pytest.fixture
 def invalid_remove_gmsa_user_specs():
-    return DeleteGMSASpecs.model_construct(
-        accountName="tomer22222222222222222"
-)
+    # omit required accountName -> 422
+    return DeleteGMSASpecs.model_construct(notAccountName="oops")

@@ -27,12 +27,13 @@ def test_invalid_computer_name_generator_request(
     assert response.status_code == 422
 
 
-def test_too_long_computer_name_generator_request(
+def test_long_computer_name_generator_accepted(
     client, too_long_computer_name_generator_request
 ):
+    # a generated name longer than the old 15-char NetBIOS cap is now accepted
     response = client.post(
         "/api/v1/computers/generate-name",
         json=jsonable_encoder(too_long_computer_name_generator_request),
         headers=headers,
     )
-    assert response.status_code == 422
+    assert response.status_code == 200

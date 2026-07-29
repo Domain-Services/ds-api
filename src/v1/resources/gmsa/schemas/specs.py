@@ -1,6 +1,5 @@
-from typing import Annotated
-from pydantic import BaseModel, StringConstraints
-from ..constants import GMSA_OBJ_MAX_CHARACTERS
+from pydantic import BaseModel
+
 
 class GMSANameGeneratorSpecs(BaseModel):
     role: str
@@ -8,10 +7,8 @@ class GMSANameGeneratorSpecs(BaseModel):
 
 
 class CreateGMSASpecs(BaseModel):
-    accountName: Annotated[
-        str,
-        StringConstraints(max_length=GMSA_OBJ_MAX_CHARACTERS),
-    ]
+    # No length cap: AD enforces its own limits at runtime (see computers/specs).
+    accountName: str
     accountDescription: str
     allowedPrincipals: str
     domain: str
@@ -19,15 +16,9 @@ class CreateGMSASpecs(BaseModel):
 
 
 class DeleteGMSASpecs(BaseModel):
-    accountName: Annotated[
-        str,
-        StringConstraints(max_length=GMSA_OBJ_MAX_CHARACTERS),
-    ]
+    accountName: str
 
 
 class UpdateGMSASpecs(BaseModel):
-    accountName: Annotated[
-        str,
-        StringConstraints(max_length=GMSA_OBJ_MAX_CHARACTERS),
-    ]
+    accountName: str
     allowedPrincipals: str

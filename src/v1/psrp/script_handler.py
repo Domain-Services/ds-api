@@ -17,7 +17,17 @@ def init_psrp_client(psrp_server: str):
     )
 
 
+# PowerShell also treats the Unicode single-quote homoglyphs (U+2018 U+2019 U+201A
+# U+201B) as string delimiters, so an ASCII-only escape lets one of them close a
+# '{{ ... }}' literal and inject arbitrary PowerShell. Normalise them to ASCII ' first,
+# then double every ' — so the breakout characters become escaped literals. (Verified:
+# a value like "x’; <code>; #" executes <code> without this normalisation.)
+_SINGLE_QUOTE_HOMOGLYPHS = "‘’‚‛"
+
+
 def _escape_quotes(text: str) -> str:
+    for homoglyph in _SINGLE_QUOTE_HOMOGLYPHS:
+        text = text.replace(homoglyph, "'")
     return text.replace("'", "''")
 
 

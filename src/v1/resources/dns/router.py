@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile
 from fastapi.encoders import jsonable_encoder
 from t.logger import PlatformLogger
 from t.schemas import AWXOperationResponse
@@ -11,8 +11,8 @@ from .schemas.requests import (
     DeleteDNSCNAMERecordRequest,
     DnsGeneratorRequest,
 )
-from .schemas.responses import DnsGeneratorResponse
-from .service import DnsService
+from .schemas.responses import BulkDnsResponse, DnsGeneratorResponse
+from .service import BulkDnsValidationError, DnsService
 
 router = APIRouter()
 
@@ -93,4 +93,24 @@ def delete_dns_cname_record(reqBody: DeleteDNSCNAMERecordRequest, req: Request):
         logger.error(
             f"Failed to delete DNS CNAME record {spec.name} with error: {str(e)}"
         )
+        raise HTTPException(status_code=502, detail=str(e))
+
+
+@router.post(
+    path="/record/bulk",
+    summary="Create DNS records in bulk from an uploaded CSV",
+    response_description="Per-row creation summary",
+    response_model=BulkDnsResponse,
+)
+async def create_dns_records_bulk(req: Request, file: UploadFile = File(...)):
+    logger = PlatformLogger(RESOURCE_NAME, req.url.path, req.method)
+    try:
+        contents = await file.read()
+        return DnsService.CreateDNSRecordsBulk(file_bytes=contents, logger=logger)
+    except BulkDnsValidationError as e:
+        # every invalid row is reported; nothing was created (validate-all-then-create)
+        logger.error(f"Bulk DNS validation failed: {len(e.errors)} invalid row(s)")
+        raise HTTPException(status_code=422, detail=e.errors)
+    except Exception as e:
+        logger.error(f"Failed to bulk-create DNS records with error: {str(e)}")
         raise HTTPException(status_code=502, detail=str(e))

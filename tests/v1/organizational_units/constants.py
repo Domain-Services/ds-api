@@ -1,0 +1,12 @@
+TEST_OU_NAME = "TestOU"
+TEST_OU_PATH = "OU=Parent,DC=corp,DC=com"
+TEST_OU_DN = "OU=TestOU,OU=Parent,DC=corp,DC=com"
+TEST_TARGET_PATH = "OU=NewParent,DC=corp,DC=com"
+TEST_NEW_NAME = "RenamedOU"
+TEST_DESCRIPTION = "Test organizational unit"
+TEST_MANAGED_BY = "CN=Team Lead,OU=Parent,DC=corp,DC=com"
+TEST_PRINCIPAL = "CORP\\HelpDesk"
+TEST_TASK = "reset-user-passwords"
+TEST_RIGHTS = "GenericAll"
+# schema GUID for the 'user' class object (valid GUID for the raw-ACE objectType)
+TEST_OBJECT_TYPE = "bf967aba-0de6-11d0-a285-00aa003049e2"
