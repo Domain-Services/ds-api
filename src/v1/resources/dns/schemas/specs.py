@@ -44,7 +44,7 @@ class BulkDnsARow(BaseModel):
     zone: NonEmptyStr
     data: IPv4Address  # A records are IPv4 (Add-DnsServerResourceRecordA)
     createPTR: bool = False
-    ttl: Optional[Annotated[int, Field(ge=0)]] = None
+    ttl: Optional[Annotated[int, Field(ge=0, le=2147483647)]] = None
 
 
 class BulkDnsCNAMERow(BaseModel):
@@ -52,7 +52,7 @@ class BulkDnsCNAMERow(BaseModel):
     name: NonEmptyStr
     zone: NonEmptyStr
     data: NonEmptyStr  # target FQDN (HostNameAlias)
-    ttl: Optional[Annotated[int, Field(ge=0)]] = None
+    ttl: Optional[Annotated[int, Field(ge=0, le=2147483647)]] = None
 
 
 class BulkDnsPTRRow(BaseModel):
@@ -60,7 +60,7 @@ class BulkDnsPTRRow(BaseModel):
     name: NonEmptyStr  # reverse host part
     zone: NonEmptyStr  # reverse zone
     data: NonEmptyStr  # PtrDomainName (target FQDN)
-    ttl: Optional[Annotated[int, Field(ge=0)]] = None
+    ttl: Optional[Annotated[int, Field(ge=0, le=2147483647)]] = None
 
 
 class BulkDnsTXTRow(BaseModel):
@@ -68,7 +68,7 @@ class BulkDnsTXTRow(BaseModel):
     name: NonEmptyStr
     zone: NonEmptyStr
     data: NonEmptyStr  # descriptive text
-    ttl: Optional[Annotated[int, Field(ge=0)]] = None
+    ttl: Optional[Annotated[int, Field(ge=0, le=2147483647)]] = None
 
 
 class BulkDnsMXRow(BaseModel):
@@ -77,7 +77,7 @@ class BulkDnsMXRow(BaseModel):
     zone: NonEmptyStr
     data: NonEmptyStr  # mail-exchange FQDN
     preference: Annotated[int, Field(ge=0, le=65535)]
-    ttl: Optional[Annotated[int, Field(ge=0)]] = None
+    ttl: Optional[Annotated[int, Field(ge=0, le=2147483647)]] = None
 
 
 BulkDnsRow = Annotated[

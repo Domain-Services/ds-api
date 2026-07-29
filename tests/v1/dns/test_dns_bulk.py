@@ -54,3 +54,18 @@ def test_bulk_non_utf8_upload_rejected(client):
         headers=headers,
     )
     assert response.status_code == 422
+
+
+def test_bulk_oversized_cell_rejected(client):
+    # a CSV field over the csv module's limit is a client error (422), not a 502
+    csv_text = "type,name,zone,data\nTXT,h,corp.local," + "a" * 200000 + "\n"
+    response = _upload(client, csv_text)
+    assert response.status_code == 422
+
+
+def test_bulk_trailing_comma_only_row_not_aborted(client):
+    # a trailing comma-only line (common from spreadsheet exports) must NOT abort the
+    # batch with 422 — it is skipped like a blank line.
+    csv_text = "type,name,zone,data\nA,web01,corp.local,10.0.0.5\n,,,\n"
+    response = _upload(client, csv_text)
+    assert response.status_code != 422

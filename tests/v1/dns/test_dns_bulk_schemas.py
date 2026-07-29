@@ -39,3 +39,10 @@ def test_unknown_type_rejected():
 def test_blank_and_missing_fields_rejected():
     assert not _valid({"type": "A", "name": "", "zone": "z", "data": "10.0.0.1"})
     assert not _valid({"type": "A", "name": "x", "data": "10.0.0.1"})  # zone missing
+
+
+def test_ttl_bounded_to_rfc_max():
+    # RFC 2181 DNS TTL max is 2^31-1; a larger value is a boundary 422, not a PS overflow
+    assert _valid({"type": "A", "name": "x", "zone": "z", "data": "10.0.0.1", "ttl": "2147483647"})
+    assert not _valid({"type": "A", "name": "x", "zone": "z", "data": "10.0.0.1", "ttl": "2147483648"})
+    assert not _valid({"type": "A", "name": "x", "zone": "z", "data": "10.0.0.1", "ttl": "-1"})

@@ -18,7 +18,7 @@ try {
                 'A'     { Add-DnsServerResourceRecordA @params -IPv4Address $r.data -CreatePtr:([bool]$r.createPTR) }
                 'CNAME' { Add-DnsServerResourceRecordCName @params -HostNameAlias $r.data }
                 'PTR'   { Add-DnsServerResourceRecordPtr @params -PtrDomainName $r.data }
-                'TXT'   { Add-DnsServerResourceRecordTxt @params -DescriptiveText $r.data }
+                'TXT'   { Add-DnsServerResourceRecord @params -Txt -DescriptiveText $r.data }
                 'MX'    { Add-DnsServerResourceRecordMX @params -MailExchange $r.data -Preference ([int]$r.preference) }
                 default { throw "Unsupported record type '$($r.type)'" }
             }

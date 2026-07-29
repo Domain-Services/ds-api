@@ -38,22 +38,31 @@ def _validate_rows(text: str):
 
     validated = []
     errors = []
-    for i, raw in enumerate(reader, start=1):
-        # drop empty cells so per-type defaults apply (createPTR->False, ttl->None);
-        # normalise the discriminator to upper-case.
-        row = {
-            k.strip(): v.strip()
-            for k, v in raw.items()
-            if k is not None and v is not None and v.strip() != ""
-        }
-        if "type" in row:
-            row["type"] = row["type"].upper()
-        try:
-            validated.append((i, _bulk_row_adapter.validate_python(row)))
-        except ValidationError as e:
-            first = e.errors()[0]
-            loc = ".".join(str(x) for x in first.get("loc", ()))
-            errors.append({"row": i, "error": f"{loc}: {first.get('msg')}".strip(": ")})
+    try:
+        for i, raw in enumerate(reader, start=1):
+            # drop empty cells so per-type defaults apply (createPTR->False, ttl->None);
+            # normalise the discriminator to upper-case.
+            row = {
+                k.strip(): v.strip()
+                for k, v in raw.items()
+                if k is not None and v is not None and v.strip() != ""
+            }
+            if not row:
+                # an all-empty / comma-only line (a common trailing row from spreadsheet
+                # exports) is skipped like a blank line, not a validation failure.
+                continue
+            if "type" in row:
+                row["type"] = row["type"].upper()
+            try:
+                validated.append((i, _bulk_row_adapter.validate_python(row)))
+            except ValidationError as e:
+                first = e.errors()[0]
+                loc = ".".join(str(x) for x in first.get("loc", ()))
+                errors.append({"row": i, "error": f"{loc}: {first.get('msg')}".strip(": ")})
+    except csv.Error as e:
+        # malformed / oversized CSV (e.g. a field over the csv module limit) is a client
+        # error -> 422, not a gateway 502.
+        raise BulkDnsValidationError([{"row": 0, "error": f"malformed CSV: {e}"}])
 
     if not validated and not errors:
         raise BulkDnsValidationError([{"row": 0, "error": "no data rows in CSV"}])
