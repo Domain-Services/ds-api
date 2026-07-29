@@ -118,6 +118,29 @@ Cap-removal, bulk validation, the bulk PowerShell script, and the base64 transpo
 found clean (base64's quote-free alphabet makes value corruption/injection structurally
 impossible; every record type maps to the correct `Add-DnsServerResourceRecord*` params).
 
+## Exhaustive loop-until-dry audit (2026-07-29)
+
+A loop-until-dry adversarial audit (6 lenses × rounds, 3-skeptic verify) plus deterministic
+edge-case harnesses (computer/gMSA PS scripts have no length logic; CSV parsing across BOM /
+CRLF / quoted commas / embedded newlines / extra-missing-duplicate headers / ragged rows /
+blank lines; the bulk PS script's createPTR variants + ttl-overflow isolation) surfaced
+**4 more defects**, all fixed + tested:
+
+1. **TXT records used a non-existent cmdlet** (`Add-DnsServerResourceRecordTxt` — the DnsServer
+   module has no such cmdlet; TXT uses the generic `Add-DnsServerResourceRecord -Txt`). Every
+   TXT row failed at runtime. **The stub-based behavioral harness had MASKED this** by defining
+   a stub for the nonexistent cmdlet; the knowledge-based audit (verified vs MS Learn) caught it.
+   **Fixed** + a corrected end-to-end run confirms TXT now creates.
+2. **Oversized CSV cell** (> the csv module's 131072-char field limit) raised `csv.Error` →
+   uncaught → **502**; now caught → **422** (client error), like the non-UTF-8 case.
+3. **Comma-only row** (`,,,` — a common trailing line from spreadsheet exports) collapsed to an
+   empty dict and aborted the whole valid batch with 422; now skipped like a blank line.
+4. **`ttl` unbounded** → a huge value became a per-row PS Int32 overflow; now bounded to the
+   RFC 2181 max (`2^31-1`) → a clean boundary 422.
+
+The cap removal, discriminated-union validation, base64 transport, and per-row error isolation
+were confirmed clean. The audit converged (only these defects surfaced across rounds).
+
 ## Out of scope
 - Bulk **delete**/update (only create); zone creation; DNSSEC; IPv6 (AAAA).
 - OU resource (already exists — unchanged).
